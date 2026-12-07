@@ -6,7 +6,7 @@ The Windows XP Luna preset uses the official XPQ4 installer and applies the Q4OS
 
 ## Installation
 
-Install the WinQ4 Debian package and open WinQ4 from the application menu. Select **Windows XP Luna desktop preset** under Appearance to configure XPQ4. The installer can ask for administrator approval. Sign out and back in to see the scaling and splash changes.
+Install the WinQ4 Debian package and open WinQ4 from the application menu. Select **Windows XP Luna desktop preset** under Appearance to configure XPQ4. WinQ4 asks for administrator approval once per run when system changes need it. Sign out and back in to see the scaling and splash changes.
 
 See [development and package building](dev/README.md), [configuration maintenance](data/README.md), and [test coverage](tests/README.md).
 

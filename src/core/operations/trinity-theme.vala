@@ -3,9 +3,7 @@ namespace WinQ4 {
         private const string TRINITY = "/opt/trinity";
         private const string LUNA = "30_WindowsXP_Luna";
         private const string LUNA_DEFINITION = TRINITY + "/share/apps/kthememanager/themes/" + LUNA + "/" + LUNA + ".xml";
-        private const string INSTALLER = "/usr/bin/appsetup2.exu";
-        private const string INSTALLER_URL = "https://xpq4.sourceforge.io/setup_xpq4-trinity_5.6-a1.qsi";
-        private const string INSTALLER_SHA256 = "710c56a3c99d083a596285f45f6c27de6d2607ccc7433d3f0e5e382744cfb140";
+        private const string INSTALLER = "/usr/bin/qsinst";
         private const string DPI_SETTER = "/usr/share/apps/q4os_system/bin/dpi_set.sh";
         private const string DPI = "96";
 
@@ -52,10 +50,10 @@ namespace WinQ4 {
                 return new Assessment (OptionState.UNAVAILABLE, "The Q4OS Trinity theme, screen saver, splash, or scaling tools are missing.");
 
             if (!(yield xpq4_installed (cancellable))) {
-                if (!FileUtils.test (INSTALLER, FileTest.IS_EXECUTABLE) || Environment.find_program_in_path ("curl") == null)
-                    return new Assessment (OptionState.UNAVAILABLE, "Q4OS Setup and curl are required to install XPQ4.");
+                if (!FileUtils.test (INSTALLER, FileTest.IS_EXECUTABLE) || !FileUtils.test (Config.HELPER_PATH, FileTest.IS_EXECUTABLE))
+                    return new Assessment (OptionState.UNAVAILABLE, "Q4OS Setup and WinQ4's administrator helper are required to install XPQ4.");
                 return new Assessment (OptionState.DIFFERENT, "XPQ4 Windows XP Luna needs to be installed.",
-                    "Finish the official XPQ4 setup wizard when it opens.");
+                    "WinQ4 installs the official XPQ4 package, then applies Luna to your Trinity session.");
             }
 
             if (!(yield luna_selected (cancellable)))
@@ -69,33 +67,9 @@ namespace WinQ4 {
 
         public override async void apply (Cancellable? cancellable) throws Error {
             if (!(yield xpq4_installed (cancellable))) {
-                var workspace = DirUtils.make_tmp ("winq4-xpq4-XXXXXX");
-                var installer = Path.build_filename (workspace, "setup_xpq4-trinity.qsi");
-                try {
-                    output ("Downloading the official XPQ4 installer...");
-                    yield run_process ({ "curl", "--fail", "--location", "--proto", "=https", "--tlsv1.2",
-                        "--connect-timeout", "15", "--max-time", "90", "--output", installer, INSTALLER_URL }, cancellable);
-                    var file = File.new_for_path (installer);
-                    var stream = yield file.read_async (Priority.DEFAULT, cancellable);
-                    var checksum = new Checksum (ChecksumType.SHA256);
-                    while (true) {
-                        var block = yield stream.read_bytes_async (65536, Priority.DEFAULT, cancellable);
-                        if (block.get_size () == 0)
-                            break;
-                        checksum.update (block.get_data (), block.get_size ());
-                    }
-                    yield stream.close_async (Priority.DEFAULT, cancellable);
-                    if (checksum.get_string () != INSTALLER_SHA256)
-                        throw new IOError.INVALID_DATA ("The XPQ4 installer does not match its recorded SHA-256.");
-
-                    output ("Finish the official XPQ4 setup wizard. Close XPQ4 Desktop Styles if it opens.");
-                    yield run_process ({ INSTALLER, installer }, null, false);
-                    if (!(yield xpq4_installed (cancellable)))
-                        throw new IOError.FAILED ("The XPQ4 setup did not install Windows XP Luna. Finish the installer and apply the preset again.");
-                } finally {
-                    FileUtils.unlink (installer);
-                    DirUtils.remove (workspace);
-                }
+                yield run_administrator ("apply", "desktop-xpq4-luna", null);
+                if (!(yield xpq4_installed (cancellable)))
+                    throw new IOError.FAILED ("The XPQ4 installer did not provide Windows XP Luna.");
             }
 
             if (!(yield luna_selected (cancellable))) {

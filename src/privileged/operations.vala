@@ -19,7 +19,8 @@ namespace WinQ4 {
                 var operation = candidate.get_object_member ("operation");
                 var kind = operation.get_string_member ("kind");
                 if (kind != "apt" && kind != "system" && !(kind == "upstream" &&
-                    id == "development-homebrew" && operation.get_string_member ("upstream") == "homebrew"))
+                    id == "development-homebrew" && operation.get_string_member ("upstream") == "homebrew") &&
+                    !(kind == "xpq4-preset" && id == "desktop-xpq4-luna"))
                     throw new IOError.PERMISSION_DENIED ("%s is a user operation, not an administrator operation", id);
                 if (kind == "system") {
                     switch (id) {
@@ -136,6 +137,9 @@ namespace WinQ4 {
                         files.add_string_element ("/etc/apt/keyrings/winq4-microsoft.asc");
                         files.add_string_element ("/etc/apt/sources.list.d/vscode.sources");
                         break;
+                    case "desktop-xpq4-luna":
+                        services.add_string_element ("Install XPQ4 through Q4OS Setup if it is absent");
+                        break;
                     case "development-pacstall":
                         packages.add_string_element ("curl");
                         packages.add_string_element ("ca-certificates");
@@ -248,7 +252,9 @@ namespace WinQ4 {
                     return time_synchronization_status (execute);
                 case "system-monitor-controls":
                     matching = configurations.lookup ("/etc/modules-load.d/winq4-i2c.conf").contains ("i2c-dev");
-                    var groups = execute ({"/usr/bin/id", "--groups", "--name", Environment.get_user_name ()}, false, false);
+                    var account = Posix.geteuid () == 0 && Environment.get_variable ("PKEXEC_UID") != null
+                        ? authorized_account ().pw_name : Environment.get_user_name ();
+                    var groups = execute ({"/usr/bin/id", "--groups", "--name", account}, false, false);
                     matching = matching && (" " + groups.strip () + " ").contains (" i2c ");
                     result.set_string_member ("details", "Sign out after adding the account to i2c. Monitor DDC/CI support is still required.");
                     break;
@@ -320,6 +326,15 @@ namespace WinQ4 {
                     var package = id == "development-vscode" ? "code" : "vivaldi-stable";
                     matching = execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", package}, false, false).strip () == "installed";
                     result.set_string_member ("details", "Installs from the vendor's signed APT repository, which remains available for normal updates.");
+                    break;
+                case "desktop-xpq4-luna":
+                    matching = xpq4_installed ();
+                    if (!matching && !xpq4_install_supported ()) {
+                        result.set_string_member ("state", "unavailable");
+                        result.set_string_member ("current", "Q4OS Trinity and Q4OS Setup are required to install XPQ4");
+                        return result;
+                    }
+                    result.set_string_member ("details", "Installs the verified official XPQ4 package through Q4OS Setup.");
                     break;
                 case "development-pacstall":
                     matching = execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", "pacstall"}, false, false).strip () == "installed" ||
@@ -417,17 +432,17 @@ namespace WinQ4 {
                 if (timeshift.inspect ().get_string_member ("state") != "matching")
                     throw new IOError.NOT_SUPPORTED ("Configure Timeshift recovery before enabling snapshot previews");
             }
+            if (id == "desktop-xpq4-luna") {
+                if (xpq4_installed ())
+                    return;
+                if (!xpq4_install_supported ())
+                    throw new IOError.NOT_SUPPORTED ("Q4OS Trinity and Q4OS Setup are required to install XPQ4");
+            }
             string? caller = null;
             Posix.uid_t caller_uid = 0;
             Posix.gid_t caller_gid = 0;
             if (id == "system-monitor-controls" || id == "development-homebrew") {
-                uint64 uid = 0;
-                var identity = Environment.get_variable ("PKEXEC_UID");
-                if (identity == null || !uint64.try_parse (identity, out uid) || uid == 0 || uid > uint32.MAX)
-                    throw new IOError.PERMISSION_DENIED ("This operation requires the account authorised by pkexec");
-                unowned Posix.Passwd? account = Posix.getpwuid ((Posix.uid_t) uid);
-                if (account == null)
-                    throw new IOError.NOT_FOUND ("The authorised account no longer exists");
+                unowned Posix.Passwd account = authorized_account ();
                 caller = account.pw_name;
                 caller_uid = account.pw_uid;
                 caller_gid = account.pw_gid;
@@ -560,23 +575,32 @@ namespace WinQ4 {
                         execute ({"/usr/bin/systemctl", "disable", "--now", "grub-btrfsd.service"}, true, true);
                     stdout.printf ("GRUB snapshot previews configured. Use Timeshift Restore for a permanent rollback.\n");
                     break;
+                case "desktop-xpq4-luna":
                 case "development-pacstall":
                     var inputs = resources_lookup_data ("/com/rispeng/WinQ4/upstreams.json", ResourceLookupFlags.NONE);
                     var manifest = new Json.Parser ();
                     manifest.load_from_data ((string) inputs.get_data (), (ssize_t) inputs.get_size ());
-                    var artifact = manifest.get_root ().get_object ().get_object_member ("artifacts").get_object_member ("pacstall");
-                    var temporary = DirUtils.make_tmp ("winq4-pacstall-XXXXXX");
-                    var archive = Path.build_filename (temporary, "pacstall.deb");
+                    var xpq4 = id == "desktop-xpq4-luna";
+                    var artifact = manifest.get_root ().get_object ().get_object_member ("artifacts")
+                        .get_object_member (xpq4 ? "xpq4-trinity" : "pacstall");
+                    var temporary = DirUtils.make_tmp ("winq4-installer-XXXXXX");
+                    var archive = Path.build_filename (temporary, xpq4 ? "setup_xpq4-trinity.qsi" : "pacstall.deb");
                     try {
-                        execute ({"/usr/bin/curl", "--fail", "--location", "--proto", "=https", "--tlsv1.2", "--max-filesize", artifact.get_int_member ("bytes").to_string (), "--output", archive,
-                            artifact.get_string_member ("url")}, true, true);
+                        execute ({"/usr/bin/curl", "--fail", "--location", "--proto", "=https", "--tlsv1.2",
+                            "--connect-timeout", "15", "--max-time", "90", "--max-filesize", artifact.get_int_member ("bytes").to_string (),
+                            "--output", archive, artifact.get_string_member ("url")}, true, true);
                         var file = File.new_for_path (archive);
                         uint8[] contents;
                         file.load_contents (null, out contents, null);
                         var checksum = Checksum.compute_for_data (ChecksumType.SHA256, contents);
                         if (checksum != artifact.get_string_member ("sha256"))
-                            throw new IOError.INVALID_DATA ("The Pacstall release package failed SHA-256 verification");
-                        execute ({"/usr/bin/apt-get", "--yes", "--no-remove", "-o", "Dpkg::Options::=--force-confold", "install", archive}, true, true);
+                            throw new IOError.INVALID_DATA ("The %s installer failed SHA-256 verification", xpq4 ? "XPQ4" : "Pacstall");
+                        if (xpq4) {
+                            execute ({"/usr/bin/qsinst", archive}, true, true);
+                            if (!xpq4_installed ())
+                                throw new IOError.FAILED ("Q4OS Setup did not install XPQ4 Windows XP Luna");
+                        } else
+                            execute ({"/usr/bin/apt-get", "--yes", "--no-remove", "-o", "Dpkg::Options::=--force-confold", "install", archive}, true, true);
                     } finally {
                         FileUtils.unlink (archive);
                         DirUtils.remove (temporary);
@@ -622,6 +646,28 @@ namespace WinQ4 {
                     replace_configuration ("/root/.config/mc/ini", preferences.to_data (), 0600);
                     break;
             }
+        }
+
+        private static unowned Posix.Passwd authorized_account () throws Error {
+            uint64 uid = 0;
+            var identity = Environment.get_variable ("PKEXEC_UID");
+            if (identity == null || !uint64.try_parse (identity, out uid) || uid == 0 || uid > uint32.MAX)
+                throw new IOError.PERMISSION_DENIED ("This operation requires the account authorized by pkexec");
+            unowned Posix.Passwd? account = Posix.getpwuid ((Posix.uid_t) uid);
+            if (account == null)
+                throw new IOError.NOT_FOUND ("The authorized account no longer exists");
+            return account;
+        }
+
+        private static bool xpq4_installed () throws Error {
+            return FileUtils.test ("/opt/trinity/share/apps/kthememanager/themes/30_WindowsXP_Luna/30_WindowsXP_Luna.xml", FileTest.IS_REGULAR) &&
+                execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", "xpq4-trinity"}, false, false).strip () == "installed";
+        }
+
+        private static bool xpq4_install_supported () {
+            return FileUtils.test ("/etc/q4os/q4base.conf", FileTest.IS_REGULAR) &&
+                FileUtils.test ("/usr/bin/qsinst", FileTest.IS_EXECUTABLE) &&
+                FileUtils.test ("/opt/trinity/bin/ktheme_setter", FileTest.IS_EXECUTABLE);
         }
 
         public static bool services_ready (string[] enabled_units, string[] active_units, DebianPackageQuery query) throws Error {

@@ -199,7 +199,7 @@ namespace WinQ4 {
                         yield run_process ({ archive, "--yes", "--no-modify-path", "--profile", "minimal" }, cancellable);
                         break;
                     case "homebrew":
-                        yield run_process ({ "pkexec", Config.HELPER_PATH, "--apply", identity }, null);
+                        yield run_administrator ("apply", identity, null);
                         var prefix = "/home/linuxbrew/.linuxbrew";
                         var brew = Path.build_filename (prefix, "bin", "brew");
                         if (!FileUtils.test (brew, FileTest.IS_EXECUTABLE)) {

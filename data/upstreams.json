@@ -70,6 +70,13 @@
       "version": "0f711de3138c9bd6718209d819ac54022c23ded2",
       "format": "tar-source",
       "sha256": "2d16e9172750c222f7357e3523e41ee9da8fc148fb1e4c0d5f6ac8a317c3a96e"
+    },
+    "xpq4-trinity": {
+      "url": "https://xpq4.sourceforge.io/setup_xpq4-trinity_5.6-a1.qsi",
+      "version": "5.6-a1",
+      "format": "qsi",
+      "sha256": "710c56a3c99d083a596285f45f6c27de6d2607ccc7433d3f0e5e382744cfb140",
+      "bytes": 22485
     }
   }
 }

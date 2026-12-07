@@ -242,7 +242,7 @@ class HelperScriptTest(unittest.TestCase):
         actions = {action.attrib["id"]: action for action in policy.findall("action")}
         apply = actions["com.rispeng.WinQ4.apply"]
         inspect = actions["com.rispeng.WinQ4.inspect"]
-        self.assertEqual(apply.find("defaults/allow_active").text, "auth_admin_keep")
+        self.assertEqual(apply.find("defaults/allow_active").text, "auth_admin")
         self.assertEqual(inspect.find("defaults/allow_active").text, "yes")
         for action, argument in [(apply, "--apply"), (inspect, "--inspect")]:
             annotations = {item.attrib["key"]: item.text for item in action.findall("annotate")}
@@ -253,8 +253,10 @@ class HelperScriptTest(unittest.TestCase):
     def test_helper_rejects_implicit_apply_extra_arguments_and_shell_input(self):
         helper = os.environ["WINQ4_TEST_HELPER"]
         for arguments in [["apps-copyq"], ["--inspect", "apps-copyq", "--apply"],
-                          ["--apply", "apps-copyq; touch /tmp/should-not-exist"], ["--shell", "apps-copyq"]]:
-            result = subprocess.run([helper, *arguments], capture_output=True, text=True)
+                          ["--apply", "apps-copyq; touch /tmp/should-not-exist"], ["--shell", "apps-copyq"],
+                          ["--apply", "--session"], ["--apply", "--session", "apps-copyq", "apps-copyq"],
+                          ["--apply", "--session", "apps-copyq", "desktop-shortcut-copyq"]]:
+            result = subprocess.run([helper, *arguments], input="", capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
 
     def test_history_keeps_newest_duplicate_with_timestamp(self):

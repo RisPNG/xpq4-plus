@@ -51,6 +51,7 @@ namespace WinQ4 {
                 current_label.label = option.title;
                 record_output ("[%s] %s".printf (option.title, text));
             });
+            session.administrator_output.connect ((text) => record_output (text));
             session.completed.connect ((option, success, text) => {
                 completed_count++;
                 finished_options.insert (option.id, true);

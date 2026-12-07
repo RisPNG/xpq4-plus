@@ -17,10 +17,24 @@ namespace WinQ4 {
         }
     }
 
+    internal delegate void CommandOutput (string text);
+
     public abstract class Operation : Object {
+        internal AdministratorSession? administrator { get; set; }
         public signal void output (string text);
         public abstract async Assessment inspect (Cancellable? cancellable) throws Error;
         public abstract async void apply (Cancellable? cancellable) throws Error;
+
+        protected async string run_administrator (string action, string id, Cancellable? cancellable) throws Error {
+            if (administrator != null)
+                return yield administrator.request (action, id, cancellable);
+            if (Environment.find_program_in_path ("pkexec") == null)
+                throw new IOError.NOT_SUPPORTED ("polkit's pkexec command is not available.");
+            string[] arguments = action == "inspect" ?
+                new string[] { "pkexec", "--disable-internal-agent", Config.HELPER_PATH, "--inspect", id } :
+                new string[] { "pkexec", Config.HELPER_PATH, "--apply", id };
+            return yield run_process (arguments, cancellable, true, action == "apply");
+        }
 
         protected async string run_process (string[] argv, Cancellable? cancellable, bool require_success = true, bool report_output = true) throws Error {
             var process = new Subprocess.newv (argv, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
@@ -29,7 +43,10 @@ namespace WinQ4 {
             Error? stream_error = null;
             uint remaining = 2;
             bool waiting = false;
-            capture_process_output.begin (process.get_stdout_pipe (), report_output, cancellable, (object, result) => {
+            capture_process_output.begin (process.get_stdout_pipe (), (line) => {
+                if (report_output)
+                    output (line);
+            }, cancellable, (object, result) => {
                 try {
                     standard_output = capture_process_output.end (result);
                 } catch (Error error) {
@@ -40,7 +57,10 @@ namespace WinQ4 {
                 if (waiting && remaining == 0)
                     run_process.callback ();
             });
-            capture_process_output.begin (process.get_stderr_pipe (), report_output, cancellable, (object, result) => {
+            capture_process_output.begin (process.get_stderr_pipe (), (line) => {
+                if (report_output)
+                    output (line);
+            }, cancellable, (object, result) => {
                 try {
                     standard_error = capture_process_output.end (result);
                 } catch (Error error) {
@@ -66,7 +86,7 @@ namespace WinQ4 {
             return standard_output;
         }
 
-        private async string capture_process_output (InputStream stream, bool report_output, Cancellable? cancellable) throws Error {
+        internal static async string capture_process_output (InputStream stream, owned CommandOutput report, Cancellable? cancellable) throws Error {
             var captured = new StringBuilder ();
             var pending = new StringBuilder ();
             while (true) {
@@ -80,18 +100,17 @@ namespace WinQ4 {
                 int newline;
                 while ((newline = pending.str.index_of_char ('\n')) >= 0) {
                     var line = pending.str.substring (0, newline).make_valid ().chomp ();
-                    if (report_output && line != "")
-                        output (line);
+                    if (line != "")
+                        report (line);
                     pending.erase (0, newline + 1);
                 }
                 if (pending.len >= 8192) {
-                    if (report_output)
-                        output (pending.str.make_valid ((ssize_t) pending.len));
+                    report (pending.str.make_valid ((ssize_t) pending.len));
                     pending.truncate (0);
                 }
             }
-            if (report_output && pending.len > 0)
-                output (pending.str.make_valid ((ssize_t) pending.len).chomp ());
+            if (pending.len > 0)
+                report (pending.str.make_valid ((ssize_t) pending.len).chomp ());
             return captured.str.make_valid ((ssize_t) captured.len);
         }
     }
@@ -113,7 +132,7 @@ namespace WinQ4 {
         public bool blocked_by_dependencies { get; private set; default = false; }
         public signal void output (string text);
 
-        private Operation operation;
+        internal Operation operation { get; private set; }
         private string explanation;
 
         public Option (Json.Object definition) throws Error {
@@ -171,6 +190,8 @@ namespace WinQ4 {
             } catch (IOError.CANCELLED error) {
                 throw error;
             } catch (Error error) {
+                if (operation.administrator != null)
+                    throw error;
                 observed = new Assessment (OptionState.UNAVAILABLE, error.message);
             }
             state = observed.state;

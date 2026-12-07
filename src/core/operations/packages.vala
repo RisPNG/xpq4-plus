@@ -13,10 +13,11 @@ namespace WinQ4 {
             if (kind == "apt" || kind == "system") {
                 if (!FileUtils.test (Config.HELPER_PATH, FileTest.IS_EXECUTABLE))
                     return new Assessment (OptionState.UNAVAILABLE, "Install WinQ4's administrator helper to manage this system option.");
-                string[] inspection = identity == "system-root-mc-skin" || identity == "system-passwordless-admin" ?
-                    new string[] { "pkexec", "--disable-internal-agent", Config.HELPER_PATH, "--inspect", identity } :
-                    new string[] { Config.HELPER_PATH, "--inspect", identity };
-                var report = yield run_process (inspection, cancellable);
+                string report;
+                if (identity == "system-root-mc-skin" || identity == "system-passwordless-admin")
+                    report = yield run_administrator ("inspect", identity, cancellable);
+                else
+                    report = yield run_process ({ Config.HELPER_PATH, "--inspect", identity }, cancellable, true, false);
                 var parser = new Json.Parser ();
                 parser.load_from_data (report);
                 var result = parser.get_root ().get_object ();
@@ -49,9 +50,7 @@ namespace WinQ4 {
         public override async void apply (Cancellable? cancellable) throws Error {
             var kind = specification.get_string_member ("kind");
             if (kind == "apt" || kind == "system") {
-                if (Environment.find_program_in_path ("pkexec") == null)
-                    throw new IOError.NOT_SUPPORTED ("polkit's pkexec command is not available.");
-                yield run_process ({ "pkexec", Config.HELPER_PATH, "--apply", identity }, null);
+                yield run_administrator ("apply", identity, null);
                 return;
             }
             yield run_process ({ "flatpak", "remote-add", "--user", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo" }, cancellable);
