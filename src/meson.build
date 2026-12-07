@@ -25,6 +25,22 @@ ui_dependency = declare_dependency(link_whole: ui_library,
 winq4 = executable('winq4', files('main.vala'), core_resources,
   dependencies: ui_dependency, vala_args: ['--pkg=posix'],
   install: true)
+
+tde_config = find_program('tde-config', '/opt/trinity/bin/tde-config')
+tde_include = run_command(tde_config, '--expandvars', '--install', 'include', check: true).stdout().strip()
+tde_libdir = run_command(tde_config, '--expandvars', '--install', 'lib', check: true).stdout().strip()
+cpp = meson.get_compiler('cpp')
+trinity_progress_source = files('trinity-progress.cpp')
+trinity_progress_moc = custom_target('trinity progress metadata',
+  input: trinity_progress_source, output: 'trinity-progress.moc',
+  command: [find_program('tqmoc'), '@INPUT@', '-o', '@OUTPUT@'])
+trinity_progress = executable('winq4-trinity-progress', trinity_progress_source, trinity_progress_moc,
+  include_directories: include_directories(tde_include, is_system: true),
+  dependencies: [dependency('tqt'), cpp.find_library('tdecore', dirs: [tde_libdir]),
+    cpp.find_library('tdeui', dirs: [tde_libdir])],
+  override_options: ['cpp_std=c++17'],
+  install: true, install_dir: get_option('libexecdir') / 'winq4')
+
 privileged_library = static_library('winq4-privileged', files('privileged/operations.vala',
   'core/operations/debian-packages.vala'), config_source,
   dependencies: common_dependencies, vala_args: ['--pkg=posix'],

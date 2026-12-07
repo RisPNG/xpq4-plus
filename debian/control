@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Ris Peng <hello@rispeng.com>
 Build-Depends: debhelper-compat (= 13), meson, ninja-build, valac, pkg-config,
  libgtk-3-dev (>= 3.24),
- libglib2.0-dev (>= 2.84), libjson-glib-dev,
+ libglib2.0-dev (>= 2.84), libjson-glib-dev, tdelibs14-trinity-dev,
  gettext, python3, shared-mime-info <!nocheck>, xvfb, xauth, dbus-x11
 Standards-Version: 4.7.2
 Rules-Requires-Root: no

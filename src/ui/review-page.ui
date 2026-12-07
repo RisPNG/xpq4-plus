@@ -99,8 +99,14 @@
           </object>
         </child>
         <child>
-          <object class="GtkProgressBar" id="progress_bar">
+          <object class="GtkStack" id="progress_display">
             <property name="visible">True</property>
+            <property name="homogeneous">False</property>
+            <child>
+              <object class="GtkProgressBar" id="progress_bar">
+                <property name="visible">True</property>
+              </object>
+            </child>
           </object>
         </child>
         <child>

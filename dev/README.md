@@ -22,11 +22,11 @@ The Debian 13 build environment uses the following versions. These are the teste
 | debhelper | 13.24.2 | Debian |
 | dpkg | 1.22.22 | Debian |
 
-Install the native dependencies on Debian 13 or a newer compatible system, then run the project tasks:
+Install the native dependencies on Q4OS 6 Trinity, then run the project tasks. The build container supplies Debian 13 and the signed Q4OS Trinity repository for other build hosts.
 
 ```sh
 sudo apt install valac build-essential pkg-config \
-  libgtk-3-dev libjson-glib-dev gettext shared-mime-info \
+  libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev gettext shared-mime-info \
   debhelper desktop-file-utils appstream dbus-x11 xvfb xauth \
   python3 python3-gi python3-venv pipx
 mise trust
@@ -37,7 +37,7 @@ mise run test
 mise run run
 ```
 
-Running from the build directory uses its compiled settings schema. Administrator operations and installed shortcut helpers require the Debian package to be installed. The source build and installed application use the same implementation.
+Running from the build directory uses its compiled settings schema. Administrator operations, installed shortcut helpers and the Trinity progress widget use files installed by the Debian package. The source build and installed application use the same implementation.
 
 ## Debian package
 
@@ -46,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.3.4-1_amd64.deb
+sudo apt install ../winq4_0.3.5-1_amd64.deb
 winq4
 ```
 

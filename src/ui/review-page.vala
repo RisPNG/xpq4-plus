@@ -12,6 +12,7 @@ namespace WinQ4 {
         [GtkChild] private unowned Gtk.Box progress_box;
         [GtkChild] private unowned Gtk.Label current_label;
         [GtkChild] private unowned Gtk.Label progress_label;
+        [GtkChild] private unowned Gtk.Stack progress_display;
         [GtkChild] private unowned Gtk.ProgressBar progress_bar;
         [GtkChild] private unowned Gtk.Label stop_label;
         [GtkChild] private unowned Gtk.ScrolledWindow output_scroller;
@@ -39,6 +40,9 @@ namespace WinQ4 {
         private bool has_started;
         private double output_scroll_end;
         private uint output_scroll_idle;
+        private Gtk.Socket? trinity_socket;
+        private Subprocess? trinity_progress;
+        private uint trinity_progress_timeout;
 
         public ReviewPage (Catalogue catalogue) {
             Object (catalogue: catalogue);
@@ -50,10 +54,14 @@ namespace WinQ4 {
                 output_scroll_end = scrollbar.upper - scrollbar.page_size;
             });
             destroy.connect (() => {
+                close_trinity_progress ();
                 if (output_scroll_idle != 0)
                     Source.remove (output_scroll_idle);
             });
-            back_button.clicked.connect (() => back_requested ());
+            back_button.clicked.connect (() => {
+                close_trinity_progress ();
+                back_requested ();
+            });
             apply_button.clicked.connect (() => apply_plan.begin ());
             stop_button.clicked.connect (() => request_stop ());
             close_button.clicked.connect (() => close_requested ());
@@ -81,9 +89,7 @@ namespace WinQ4 {
                 if (!success)
                     failure_count++;
                 result_rows.lookup (step.option.id).label = text;
-                progress_bar.fraction = (double) completed_count / plan.steps.get_n_items ();
-                progress_label.label = _("%u of %u finished").printf (
-                    completed_count, plan.steps.get_n_items ());
+                update_progress ();
                 if (success)
                     record_output (text);
             });
@@ -92,6 +98,7 @@ namespace WinQ4 {
         public void review_plan (ChangePlan next_plan) {
             if (running)
                 return;
+            close_trinity_progress ();
             plan = next_plan;
             has_started = false;
             completed_count = 0;
@@ -112,7 +119,7 @@ namespace WinQ4 {
             results_frame.visible = false;
             progress_box.visible = false;
             stop_label.visible = false;
-            progress_bar.fraction = 0;
+            update_progress ();
             back_button.sensitive = true;
             retry_button.visible = false;
             stop_button.visible = false;
@@ -165,6 +172,7 @@ namespace WinQ4 {
             has_started = true;
             scroller.visible = false;
             progress_box.visible = true;
+            open_trinity_progress ();
             approval_label.visible = false;
             heading.label = _("Applying changes");
             summary_label.label = _("Please wait while WinQ4 applies your changes.");
@@ -177,7 +185,6 @@ namespace WinQ4 {
             close_button.visible = false;
             stop_button.visible = true;
             stop_button.sensitive = true;
-            progress_label.label = _("%u of %u finished").printf (completed_count, plan.steps.get_n_items ());
             for (uint i = 0; i < plan.steps.get_n_items (); i++) {
                 var step = (PlanStep) plan.steps.get_item (i);
                 var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -239,6 +246,78 @@ namespace WinQ4 {
             if (get_mapped ())
                 close_button.grab_default ();
             finished ();
+        }
+
+        private void open_trinity_progress () {
+            if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
+                !(get_display () is Gdk.X11.Display) || !progress_display.get_mapped ())
+                return;
+            string executable = Path.build_filename (Config.LIBEXEC_DIR, "winq4-trinity-progress");
+            if (!FileUtils.test (executable, FileTest.IS_EXECUTABLE))
+                return;
+
+            var socket = new Gtk.Socket ();
+            trinity_socket = socket;
+            socket.can_focus = false;
+            socket.plug_added.connect (() => {
+                if (trinity_progress_timeout != 0) {
+                    Source.remove (trinity_progress_timeout);
+                    trinity_progress_timeout = 0;
+                }
+                if (trinity_socket != null)
+                    progress_display.visible_child = trinity_socket;
+            });
+            socket.plug_removed.connect (() => {
+                trinity_socket = null;
+                progress_display.visible_child = progress_bar;
+                close_trinity_progress ();
+                return false;
+            });
+            progress_display.add (socket);
+            socket.show ();
+            try {
+                ulong id = (ulong) socket.get_id ();
+                trinity_progress = new Subprocess.newv ({ executable, id.to_string () },
+                    SubprocessFlags.STDIN_PIPE | SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
+                trinity_progress_timeout = Timeout.add_seconds (5, () => {
+                    trinity_progress_timeout = 0;
+                    close_trinity_progress ();
+                    return Source.REMOVE;
+                });
+            } catch (Error error) {
+                close_trinity_progress ();
+            }
+        }
+
+        private void close_trinity_progress () {
+            if (trinity_progress_timeout != 0) {
+                Source.remove (trinity_progress_timeout);
+                trinity_progress_timeout = 0;
+            }
+            trinity_progress?.force_exit ();
+            trinity_progress = null;
+            var socket = trinity_socket;
+            trinity_socket = null;
+            if (socket != null) {
+                progress_display.visible_child = progress_bar;
+                socket.destroy ();
+            }
+        }
+
+        private void update_progress () {
+            uint total = plan.steps.get_n_items ();
+            progress_bar.fraction = total == 0 ? 0 : (double) completed_count / total;
+            progress_label.label = _("%u of %u finished").printf (completed_count, total);
+            if (trinity_progress == null || total == 0)
+                return;
+
+            var input = (PollableOutputStream) trinity_progress.get_stdin_pipe ();
+            string percentage = "%u\n".printf (100 * completed_count / total);
+            try {
+                input.write_nonblocking (percentage.data, null);
+            } catch (Error error) {
+                close_trinity_progress ();
+            }
         }
 
         private void record_output (string text) {

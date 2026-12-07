@@ -1,12 +1,19 @@
 ARG BASE_IMAGE=debian:trixie-slim
 FROM ${BASE_IMAGE}
 
-RUN apt-get update && apt-get install --no-install-recommends -y \
+RUN apt-get update && apt-get install --no-install-recommends -y ca-certificates curl && \
+    curl -fsSL https://q4os.org/q4repo/pool/main/q/q4os-keyrings/q4os-keyrings_3.12.2-a1_all.deb -o /tmp/q4os-keyrings.deb && \
+    printf '%s\n' 'b83317d2cab883d50b6997d822f951c143bd51e243180e8d57a0cb1bab32553e  /tmp/q4os-keyrings.deb' | sha256sum -c - && \
+    dpkg-deb -x /tmp/q4os-keyrings.deb /tmp/q4os-keyrings && \
+    install -m 0644 /tmp/q4os-keyrings/usr/share/keyrings/q4a-q4os.gpg /usr/share/keyrings/q4a-q4os.gpg && \
+    rm -r /tmp/q4os-keyrings /tmp/q4os-keyrings.deb && \
+    printf '%s\n' 'deb [signed-by=/usr/share/keyrings/q4a-q4os.gpg] https://q4os.org/qtderepo/ trixie main' > /etc/apt/sources.list.d/q4os-trinity.list && \
+    apt-get update && apt-get install --no-install-recommends -y \
     valac build-essential meson ninja-build pkg-config \
-    libgtk-3-dev libjson-glib-dev gettext shared-mime-info \
+    libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev gettext shared-mime-info \
     debhelper desktop-file-utils appstream dbus-x11 xvfb xauth \
     python3-gi python3-cairo python3-pyatspi python3-venv pipx gir1.2-gtk-3.0 \
-    xdotool imagemagick ca-certificates && rm -rf /var/lib/apt/lists/*
+    xdotool imagemagick && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /work
 

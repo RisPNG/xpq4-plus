@@ -30,6 +30,7 @@ ui_tests = executable('ui-tests', 'ui-tests.vala', core_resources, dependencies:
 ui_test_environment = test_environment
 ui_test_environment.set('NO_AT_BRIDGE', '1')
 ui_test_environment.set('GDK_BACKEND', 'x11')
+ui_test_environment.set('TDE_FULL_SESSION', 'false')
 ui_test_environment.set('GTK_THEME', 'Adwaita')
 test('ui', find_program('dbus-run-session'),
   args: [find_program('xvfb-run').full_path(), '-a', ui_tests],

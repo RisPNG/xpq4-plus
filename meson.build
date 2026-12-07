@@ -1,5 +1,5 @@
-project('winq4', ['vala', 'c'],
-  version: '0.3.4',
+project('winq4', ['vala', 'c', 'cpp'],
+  version: '0.3.5',
   meson_version: '>= 1.0',
   license: '0BSD',
   default_options: ['warning_level=2', 'buildtype=debugoptimized'])
@@ -17,6 +17,7 @@ common_dependencies = [
 ]
 ui_dependencies = common_dependencies + [
   dependency('gtk+-3.0', version: '>= 3.24'),
+  dependency('gdk-x11-3.0'),
 ]
 
 configuration = configuration_data()

@@ -375,7 +375,7 @@ private void apply_and_verify () {
         window.set_default_size (640, 460);
         window.add (review);
         window.present ();
-        assert (!progress.get_parent ().visible);
+        assert (!progress.get_mapped ());
         assert (!output_scroller.get_mapped ());
         assert (!output.editable);
         bool done = false;
@@ -429,7 +429,7 @@ private void apply_and_verify () {
         option.disconnect (scroll_test);
         assert (!review.running);
         assert (heading.label == "Changes complete");
-        assert (progress.get_parent ().visible);
+        assert (progress.get_mapped ());
         assert (progress.fraction == 1.0);
         assert (saw_output_while_running);
         assert (tested_live_scroll);
