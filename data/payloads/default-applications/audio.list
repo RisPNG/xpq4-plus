@@ -1,0 +1,9 @@
+[Default Applications]
+audio/*=mpv.desktop;
+application/x-ogm-audio=mpv.desktop;
+application/x-shorten=mpv.desktop;
+application/x-extension-m4a=mpv.desktop;
+application/vnd.apple.mpegurl=mpv.desktop;
+application/x-mpegurl=mpv.desktop;
+application/xspf+xml=mpv.desktop;
+application/x-cue=mpv.desktop;

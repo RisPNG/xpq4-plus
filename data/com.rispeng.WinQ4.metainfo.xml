@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.rispeng.WinQ4</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>0BSD</project_license>
+  <name>WinQ4</name>
+  <summary>Choose and apply your Q4OS Trinity setup</summary>
+  <developer id="com.rispeng"><name>Ris Peng</name></developer>
+  <description>
+    <p>WinQ4 provides selectable desktop, application and system preferences for Q4OS Trinity with the Pure profile. Review the detected state and planned changes, then apply and verify the options you choose.</p>
+  </description>
+  <launchable type="desktop-id">com.rispeng.WinQ4.desktop</launchable>
+  <url type="homepage">https://github.com/RisPNG/winq4</url>
+  <url type="bugtracker">https://github.com/RisPNG/winq4/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07"/>
+  </releases>
+</component>

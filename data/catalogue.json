@@ -1,0 +1,1774 @@
+{
+  "schema": 1,
+  "options": [
+    {
+      "id": "desktop-xpq4-luna",
+      "title": "Windows XP Luna desktop preset",
+      "description": "Apply the XPQ4 Windows XP Luna theme and WinQ4 desktop preferences.",
+      "category": "appearance",
+      "scope": "System and your account",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Apply the XPQ4 Windows XP Luna theme and WinQ4 desktop preferences.",
+      "details": "Uses the official XPQ4 installer for Q4OS Trinity. Sets the Q4OS menu icon, Euphoria with Random setup and a 30-minute timer, the screen saver and lock preferences, 1.00 scaling, and the Redmond splash.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "xpq4-preset"
+      }
+    },
+    {
+      "id": "apps-copyq",
+      "title": "CopyQ clipboard manager",
+      "description": "Install CopyQ clipboard manager.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install CopyQ clipboard manager.",
+      "details": "Packages: copyq, copyq-plugins. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "copyq",
+          "copyq-plugins"
+        ]
+      }
+    },
+    {
+      "id": "apps-mpv",
+      "title": "mpv media player",
+      "description": "Install mpv media player.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install mpv media player.",
+      "details": "Packages: mpv. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "mpv"
+        ]
+      }
+    },
+    {
+      "id": "apps-console",
+      "title": "GNOME Console",
+      "description": "Install GNOME Console.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install GNOME Console.",
+      "details": "Packages: gnome-console, xdg-terminal-exec. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "gnome-console",
+          "xdg-terminal-exec"
+        ]
+      }
+    },
+    {
+      "id": "apps-mc",
+      "title": "Midnight Commander and mcedit",
+      "description": "Install Midnight Commander and mcedit.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Midnight Commander and mcedit.",
+      "details": "Packages: mc.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "mc"
+        ]
+      }
+    },
+    {
+      "id": "apps-font-manager",
+      "title": "Font Manager",
+      "description": "Install Font Manager.",
+      "category": "appearance",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Font Manager.",
+      "details": "Packages: font-manager. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "font-manager"
+        ]
+      }
+    },
+    {
+      "id": "apps-flatpak-support",
+      "title": "Flatpak support",
+      "description": "Install Flatpak support.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Flatpak support.",
+      "details": "Packages: flatpak.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "flatpak"
+        ]
+      }
+    },
+    {
+      "id": "apps-firefox",
+      "title": "Firefox ESR",
+      "description": "Install Firefox ESR.",
+      "category": "browsers",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Firefox ESR.",
+      "details": "Packages: firefox-esr. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "firefox-esr"
+        ]
+      }
+    },
+    {
+      "id": "system-hardware-tools",
+      "title": "Hardware and network tools",
+      "description": "Install Hardware and network tools.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Hardware and network tools.",
+      "details": "Packages: ddcutil, gddccontrol, i2c-tools, lm-sensors, inxi, curl, ripgrep, jq, tree, zstd, inotify-tools. APT resolves dependencies using your configured repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "ddcutil",
+          "gddccontrol",
+          "i2c-tools",
+          "lm-sensors",
+          "inxi",
+          "curl",
+          "ripgrep",
+          "jq",
+          "tree",
+          "zstd",
+          "inotify-tools"
+        ]
+      }
+    },
+    {
+      "id": "fonts-packages",
+      "title": "Fonts from APT",
+      "description": "Install all available packages named fonts-*.",
+      "category": "appearance",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install the fonts-* packages available from the configured APT sources.",
+      "details": "APT installs matching packages and required dependencies without Recommends or Suggests. Review the package selection before applying.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "package_prefix": "fonts-",
+        "no_recommends": true,
+        "no_suggests": true
+      }
+    },
+    {
+      "id": "development-build-tools",
+      "title": "C build tools",
+      "description": "Install Debian's build-essential package.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install the C compiler and standard build tools.",
+      "details": "Provides the compiler and make needed by packages built from source.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "build-essential"
+        ]
+      }
+    },
+    {
+      "id": "development-packages",
+      "title": "Debian development tools",
+      "description": "Install Debian development tools.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Debian development tools.",
+      "details": "Installs the Debian development tools, including the build tools used to compile C projects.",
+      "requires_admin": true,
+      "dependencies": [
+        "development-build-tools"
+      ],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "git",
+          "python3-full",
+          "python3-pip",
+          "libcurl4-openssl-dev",
+          "libssl-dev",
+          "libreadline-dev",
+          "zlib1g-dev",
+          "libbz2-dev",
+          "libsqlite3-dev",
+          "libffi-dev",
+          "liblzma-dev",
+          "bison",
+          "gettext"
+        ]
+      }
+    },
+    {
+      "id": "development-install-tools",
+      "title": "Upstream download tools",
+      "description": "Install Upstream download tools.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Install Upstream download tools.",
+      "details": "Packages: ca-certificates, curl, git, tar, unzip, xz-utils.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "ca-certificates",
+          "curl",
+          "git",
+          "tar",
+          "unzip",
+          "xz-utils"
+        ]
+      }
+    },
+    {
+      "id": "flatpak-io-github-qalculate",
+      "title": "Install Qalculate!",
+      "description": "Qalculate! from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Qalculate! from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "io.github.Qalculate"
+      }
+    },
+    {
+      "id": "flatpak-io-github-flattool-warehouse",
+      "title": "Install Warehouse",
+      "description": "Warehouse from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Warehouse from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "io.github.flattool.Warehouse"
+      }
+    },
+    {
+      "id": "flatpak-it-mijorus-gearlever",
+      "title": "Install Gear Lever",
+      "description": "Gear Lever from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Gear Lever from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "it.mijorus.gearlever"
+      }
+    },
+    {
+      "id": "flatpak-it-mijorus-smile",
+      "title": "Install Smile",
+      "description": "Smile from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Smile from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "it.mijorus.smile"
+      }
+    },
+    {
+      "id": "flatpak-org-gnome-boxes",
+      "title": "Install GNOME Boxes",
+      "description": "GNOME Boxes from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "GNOME Boxes from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.gnome.Boxes"
+      }
+    },
+    {
+      "id": "flatpak-org-gnome-evince",
+      "title": "Install Evince",
+      "description": "Evince from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Evince from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.gnome.Evince"
+      }
+    },
+    {
+      "id": "flatpak-org-gnome-snapshot",
+      "title": "Install GNOME Snapshot",
+      "description": "GNOME Snapshot from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "GNOME Snapshot from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.gnome.Snapshot"
+      }
+    },
+    {
+      "id": "flatpak-org-gnome-soundrecorder",
+      "title": "Install GNOME Sound Recorder",
+      "description": "GNOME Sound Recorder from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "GNOME Sound Recorder from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.gnome.SoundRecorder"
+      }
+    },
+    {
+      "id": "flatpak-org-gnome-meld",
+      "title": "Install Meld",
+      "description": "Meld from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Meld from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.gnome.meld"
+      }
+    },
+    {
+      "id": "flatpak-org-libreoffice-libreoffice",
+      "title": "Install LibreOffice",
+      "description": "LibreOffice from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "LibreOffice from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.libreoffice.LibreOffice"
+      }
+    },
+    {
+      "id": "flatpak-org-nickvision-tubeconverter",
+      "title": "Install Parabolic",
+      "description": "Parabolic from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Parabolic from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.nickvision.tubeconverter"
+      }
+    },
+    {
+      "id": "flatpak-org-nomacs-imagelounge",
+      "title": "Install nomacs",
+      "description": "nomacs from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "nomacs from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.nomacs.ImageLounge"
+      }
+    },
+    {
+      "id": "flatpak-org-pgadmin-pgadmin4",
+      "title": "Install pgAdmin 4",
+      "description": "pgAdmin 4 from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "pgAdmin 4 from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.pgadmin.pgadmin4"
+      }
+    },
+    {
+      "id": "flatpak-org-qbittorrent-qbittorrent",
+      "title": "Install qBittorrent",
+      "description": "qBittorrent from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "qBittorrent from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.qbittorrent.qBittorrent"
+      }
+    },
+    {
+      "id": "flatpak-org-remmina-remmina",
+      "title": "Install Remmina",
+      "description": "Remmina from Flathub, installed for your account.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Remmina from Flathub, installed for your account.",
+      "details": "An existing system-wide installation also satisfies this option. App and runtime downloads need an internet connection.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-flatpak-support"
+      ],
+      "operation": {
+        "kind": "flatpak",
+        "application": "org.remmina.Remmina"
+      }
+    },
+    {
+      "id": "system-zram",
+      "title": "Enable zram swap",
+      "description": "Enable zram swap.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Enable zram swap.",
+      "details": "Uses the installed system and verifies its configuration. Filesystem conversion is not performed.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "zram"
+      }
+    },
+    {
+      "id": "system-timesync",
+      "title": "Enable time synchronisation",
+      "description": "Enable time synchronisation.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Enable time synchronisation.",
+      "details": "Uses systemd-timesyncd when no other provider is configured and enables time synchronisation.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "timesync"
+      }
+    },
+    {
+      "id": "system-monitor-controls",
+      "title": "Enable DDC/CI monitor controls",
+      "description": "Enable DDC/CI monitor controls.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Enable DDC/CI monitor controls.",
+      "details": "Uses the installed system and verifies its configuration. Filesystem conversion is not performed. Sign out and back in after new group membership is applied.",
+      "requires_admin": true,
+      "dependencies": [
+        "system-hardware-tools"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "monitor-controls"
+      }
+    },
+    {
+      "id": "system-passwordless-admin",
+      "title": "Passwordless administrator access",
+      "description": "Passwordless administrator access.",
+      "category": "system",
+      "scope": "System",
+      "risk": "High",
+      "current": "",
+      "desired": "Passwordless administrator access.",
+      "details": "Members of sudo can obtain administrator access without a password. Desktop approval also requires an active local session.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "passwordless-admin"
+      }
+    },
+    {
+      "id": "recovery-timeshift",
+      "title": "Configure Btrfs snapshots and recovery",
+      "description": "Configure Btrfs snapshots and recovery.",
+      "category": "recovery",
+      "scope": "System",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Configure Btrfs snapshots and recovery.",
+      "details": "Uses the installed system and verifies its configuration. Filesystem conversion is not performed.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "timeshift"
+      }
+    },
+    {
+      "id": "appearance-font-manager",
+      "title": "Font Manager display preferences",
+      "description": "Use a dark, wide grid view with white text on black previews.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Manage mode, grid browsing, wide layout and Adwaita styling; dark theme and white-on-black previews.",
+      "details": "Writes only the listed preferences. Existing unrelated settings remain in place.\nbrowse-mode = 'grid'\nbrowse-pane-position = 54.94736842105263\ncontent-size = 39.909638554216869\nhor-content-size = 36.0\nhor-sidebar-size = 20.0\nmode = 'manage'\nprefer-dark-theme = true\npreview-background-color = 'rgb(0,0,0)'\npreview-foreground-color = 'rgb(255,255,255)'\nsidebar-size = 32.94736842105263\nuse-adwaita-stylesheet = true\nwide-layout = true",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-font-manager"
+      ],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "browse-mode",
+            "value": "'grid'"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "browse-pane-position",
+            "value": "54.94736842105263"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "content-size",
+            "value": "39.909638554216869"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "hor-content-size",
+            "value": "36.0"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "hor-sidebar-size",
+            "value": "20.0"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "mode",
+            "value": "'manage'"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "prefer-dark-theme",
+            "value": "true"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "preview-background-color",
+            "value": "'rgb(0,0,0)'"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "preview-foreground-color",
+            "value": "'rgb(255,255,255)'"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "sidebar-size",
+            "value": "32.94736842105263"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "use-adwaita-stylesheet",
+            "value": "true"
+          },
+          {
+            "schema": "com.github.FontManager.FontManager",
+            "key": "wide-layout",
+            "value": "true"
+          }
+        ]
+      }
+    },
+    {
+      "id": "development-console",
+      "title": "Unlimited Console scrollback",
+      "description": "Keep the full terminal scrollback instead of applying a line limit.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Console scrollback limit ignored.",
+      "details": "Writes only the listed preferences. Existing unrelated settings remain in place.\nignore-scrollback-limit = true",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-console"
+      ],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          {
+            "schema": "org.gnome.Console",
+            "key": "ignore-scrollback-limit",
+            "value": "true"
+          }
+        ]
+      }
+    },
+    {
+      "id": "browsers-firefox",
+      "title": "Firefox preferences",
+      "description": "Vertical tabs, privacy preferences, DRM and visible scrollbars.",
+      "category": "browsers",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Vertical tabs, privacy preferences, DRM and visible scrollbars.",
+      "details": "Close Firefox before applying. If there is no profile, creates a clean default profile. Only the managed preference block is replaced; personal data stays in the profile.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-firefox",
+        "browsers-firefox-theme"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$FIREFOX/user.js",
+            "format": "firefox",
+            "payload": "firefox/user.js"
+          }
+        ]
+      }
+    },
+    {
+      "id": "browsers-firefox-theme",
+      "title": "Biscuit Firefox theme",
+      "description": "Install and select the Biscuit theme for Firefox.",
+      "category": "browsers",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Biscuit XPI installed and selected as the active theme",
+      "details": "Downloads Biscuit 1.0 directly from Mozilla Add-ons and verifies its recorded SHA-256 digest before installation. Keeps other extensions and personal profile data. Close Firefox before applying and restart it afterwards. A valid existing Biscuit extension is reused without replacing it; unrelated extensions and browser profile data are retained.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-firefox",
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$FIREFOX/extensions/{9e0d0c26-e659-4f2d-bbeb-25b86baae860}.xpi",
+            "format": "binary",
+            "url": "https://addons.mozilla.org/firefox/downloads/file/4307110/biscuit_mojas84-1.0.xpi",
+            "sha256": "ccb168560029fe7bb9d4a57a956d20068665895a3b18ef5f1d996129494e79b5",
+            "extension_id": "{9e0d0c26-e659-4f2d-bbeb-25b86baae860}"
+          },
+          {
+            "path": "$FIREFOX/user.js",
+            "format": "firefox",
+            "payload": "firefox/theme.js"
+          }
+        ]
+      }
+    },
+    {
+      "id": "browsers-vivaldi",
+      "title": "Vivaldi layout and preferences",
+      "description": "Left tabs, auto-hide, dark theme, panels and the documented browsing preferences.",
+      "category": "browsers",
+      "scope": "Your account",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Left tabs, auto-hide, dark theme, panels and the documented browsing preferences.",
+      "details": "Close Vivaldi first. Merges only shipped preferences; bookmarks, history, passwords and unrelated profile settings are retained. These preferences include disabling phishing protection and allowing pop-ups and insecure content, as in the setup specification. Ordinary, new-window and private-window launchers use the documented X11 and VivaldiCssMods flags. Existing search engines, dashboard widgets, custom web panels, toolbar identifiers and sign-in metadata are retained.",
+      "requires_admin": false,
+      "dependencies": [
+        "browsers-vivaldi-install"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/vivaldi/Default/Preferences",
+            "format": "json",
+            "payload": "vivaldi/Preferences"
+          },
+          {
+            "path": "$CONFIG/winq4/vivaldi/persistent-horizontal-menu.css",
+            "format": "copy",
+            "payload": "vivaldi/persistent-horizontal-menu.css"
+          },
+          {
+            "path": "$DATA/applications/vivaldi-stable.desktop",
+            "format": "desktop",
+            "base_path": "/usr/share/applications/vivaldi-stable.desktop",
+            "payload": "vivaldi/launcher.ini",
+            "launch_flags": [
+              "--ozone-platform=x11",
+              "--enable-features=VivaldiCssMods"
+            ]
+          },
+          {
+            "path": "$CONFIG/vivaldi/Local State",
+            "format": "json",
+            "payload": "vivaldi/Local State"
+          },
+          {
+            "path": "$CONFIG/vivaldi/First Run",
+            "format": "copy",
+            "payload": "vivaldi/First Run"
+          }
+        ],
+        "required_programs": [
+          "vivaldi-stable"
+        ],
+        "preserve_arrays": true
+      }
+    },
+    {
+      "id": "browsers-default",
+      "title": "Use Vivaldi as the default browser",
+      "description": "Set Vivaldi for web pages and HTTP/HTTPS links.",
+      "category": "browsers",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Set Vivaldi for web pages and HTTP/HTTPS links.",
+      "details": "Selects Vivaldi for web links in the desktop session and sets BROWSER. Sign out and back in for the environment change.",
+      "requires_admin": false,
+      "dependencies": [
+        "browsers-vivaldi-install"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/browser.list"
+          },
+          {
+            "path": "$CONFIG/environment.d/90-winq4-browser.conf",
+            "format": "text-keys",
+            "payload": "default-applications/browser.conf"
+          },
+          {
+            "path": "$TDE_CONFIG/kdeglobals",
+            "format": "trinity-ini",
+            "payload": "default-applications/trinity-browser.ini"
+          }
+        ],
+        "required_programs": [
+          "vivaldi-stable"
+        ],
+        "required_applications": [
+          "vivaldi-stable.desktop"
+        ]
+      }
+    },
+    {
+      "id": "system-default-browser",
+      "title": "Vivaldi as the system browser",
+      "description": "Use Vivaldi for the standard Debian browser commands.",
+      "category": "browsers",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Vivaldi as x-www-browser and gnome-www-browser",
+      "details": "Sets Debian browser alternatives together with your account browser preference.",
+      "requires_admin": true,
+      "dependencies": [
+        "browsers-default"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "browser-default"
+      }
+    },
+    {
+      "id": "applications-default-video",
+      "title": "Use mpv for videos",
+      "description": "Open videos with mpv.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open videos with mpv.",
+      "details": "Sets the selected file associations and preserves unrelated defaults.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-mpv"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/video.list"
+          },
+          {
+            "path": "$TDE_CONFIG/profilerc",
+            "format": "trinity-mimeapps",
+            "payload": "default-applications/video.list"
+          }
+        ],
+        "required_applications": [
+          "mpv.desktop"
+        ]
+      }
+    },
+    {
+      "id": "applications-default-audio",
+      "title": "Use mpv for audio",
+      "description": "Open audio files and playlists with mpv.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open audio files and playlists with mpv.",
+      "details": "Sets the selected audio associations while preserving unrelated defaults.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-mpv"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/audio.list"
+          },
+          {
+            "path": "$TDE_CONFIG/profilerc",
+            "format": "trinity-mimeapps",
+            "payload": "default-applications/audio.list"
+          }
+        ],
+        "required_applications": [
+          "mpv.desktop"
+        ]
+      }
+    },
+    {
+      "id": "applications-default-image",
+      "title": "Use qView for images",
+      "description": "Open images with qView.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open images with qView.",
+      "details": "Sets the selected file associations and preserves unrelated defaults.",
+      "requires_admin": false,
+      "dependencies": [
+        "applications-qview"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/image.list"
+          },
+          {
+            "path": "$TDE_CONFIG/profilerc",
+            "format": "trinity-mimeapps",
+            "payload": "default-applications/image.list"
+          }
+        ],
+        "required_applications": [
+          "qview.desktop"
+        ]
+      }
+    },
+    {
+      "id": "applications-default-pdf",
+      "title": "Use Evince for PDF documents",
+      "description": "Open PDF documents with Evince.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open PDF documents with Evince.",
+      "details": "Sets the selected file associations and preserves unrelated defaults. Sign in again after first installing Flatpak support so the desktop can find its exported applications.",
+      "requires_admin": false,
+      "dependencies": [
+        "flatpak-org-gnome-evince"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/pdf.list"
+          },
+          {
+            "path": "$TDE_CONFIG/profilerc",
+            "format": "trinity-mimeapps",
+            "payload": "default-applications/pdf.list"
+          }
+        ],
+        "required_applications": [
+          "org.gnome.Evince.desktop"
+        ]
+      }
+    },
+    {
+      "id": "applications-mpv",
+      "title": "mpv window and controller preferences",
+      "description": "Keep the mpv window open and use ModernZ with seek previews.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Keep the mpv window open and use ModernZ with seek previews.",
+      "details": "Uses ModernZ’s default layout, Fluent icons in mixed style, medium seek bar and triangle chapter markers. Timestamps show milliseconds. Audio and subtitle selectors appear when tracks are available and the window has enough room. thumbfast supplies seek previews. Preserves unrelated mpv and ModernZ options.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-mpv",
+        "applications-modernz",
+        "applications-thumbfast"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mpv/mpv.conf",
+            "format": "text-keys",
+            "payload": "mpv/mpv.conf",
+            "repeatable_keys": [
+              "watch-later-options-remove"
+            ]
+          },
+          {
+            "path": "$CONFIG/mpv/script-opts/modernz.conf",
+            "format": "text-keys",
+            "payload": "mpv/modernz.conf"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-mc",
+      "title": "Midnight Commander skin",
+      "description": "Use the yadt256-defbg skin for your account.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Use the yadt256-defbg skin for your account.",
+      "details": "",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-mc"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mc/ini",
+            "format": "ini",
+            "payload": "mc/ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "applications-copyq-startup",
+      "title": "Start CopyQ automatically",
+      "description": "Enable CopyQ when you sign in.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Enable CopyQ when you sign in.",
+      "details": "Starts CopyQ at sign-in through the account's XDG autostart directory.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-copyq"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/autostart/com.github.hluk.copyq.desktop",
+            "format": "copy",
+            "payload": "copyq.desktop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "development-bash",
+      "title": "Bash prompt, history and tool environment",
+      "description": "Unlimited deduplicated history, Starship, ble.sh, fetch and tool activation.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Unlimited deduplicated history, Starship, ble.sh, fetch and tool activation.",
+      "details": "Appends a managed block and backs up the previous .bashrc. Optional supplied tools activate when installed. Existing shell customisations remain before this block.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-mc",
+        "development-starship",
+        "development-blesh"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$DATA/winq4/helpers/deduplicate-history.py",
+            "format": "binary",
+            "payload": "helpers/deduplicate-history.py"
+          },
+          {
+            "path": "$HOME/.bashrc",
+            "format": "block",
+            "payload": "bash/setup.bash"
+          }
+        ]
+      }
+    },
+    {
+      "id": "development-git",
+      "title": "Store Git credentials locally",
+      "description": "Use Git’s credential.helper=store.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Use Git’s credential.helper=store.",
+      "details": "Saved credentials are stored unencrypted by Git. Existing name, email, repository settings and saved credentials are retained.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$HOME/.gitconfig",
+            "format": "ini",
+            "payload": "git.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "development-mise",
+      "title": "Mise tool selections",
+      "description": "Python 3.11 and latest Go, Java, Node and Rust.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Python 3.11 and latest Go, Java, Node and Rust.",
+      "details": "Updates only tool selections. Installing runtimes is a separate operation and requires internet access.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-mise-install"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/mise/config.toml",
+            "format": "ini",
+            "payload": "mise/config.toml"
+          }
+        ],
+        "required_programs": [
+          "mise"
+        ]
+      }
+    },
+    {
+      "id": "development-default-terminal",
+      "title": "Console as the default desktop terminal",
+      "description": "Open desktop terminal requests in a new GNOME Console tab.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "GNOME Console opens a tab in its most recently active window, or a window if needed.",
+      "details": "Selects GNOME Console and its New Tab action for terminal requests. Desktop launches use Console's native tab option.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-console"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/xdg-terminals.list",
+            "format": "terminal-list",
+            "payload": "terminal.list"
+          },
+          {
+            "path": "$DATA/applications/org.gnome.Console.desktop",
+            "format": "desktop",
+            "base_path": "/usr/share/applications/org.gnome.Console.desktop",
+            "payload": "console.desktop"
+          },
+          {
+            "path": "$CONFIG/environment.d/10-winq4-terminal.conf",
+            "format": "text-keys",
+            "payload": "terminal-environment.conf"
+          },
+          {
+            "path": "$TDE_CONFIG/kdeglobals",
+            "format": "trinity-ini",
+            "payload": "default-applications/trinity-terminal.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "development-starship",
+      "title": "Install Starship",
+      "description": "Install Starship.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Starship.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "starship"
+      }
+    },
+    {
+      "id": "development-mise-install",
+      "title": "Install Mise",
+      "description": "Install Mise.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Mise.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "mise"
+      }
+    },
+    {
+      "id": "development-easyvenv",
+      "title": "Install easyvenv",
+      "description": "Install easyvenv.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install easyvenv.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "easyvenv"
+      }
+    },
+    {
+      "id": "development-pacstall",
+      "title": "Install Pacstall",
+      "description": "Install Pacstall.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Pacstall.",
+      "details": "Installs the official Pacstall release package using its verified SHA-256 digest through the administrator helper.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "pacstall"
+      }
+    },
+    {
+      "id": "development-fetch",
+      "title": "Install fetch",
+      "description": "Install fetch.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install fetch.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools",
+        "development-build-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "fetch"
+      }
+    },
+    {
+      "id": "development-rustup",
+      "title": "Install rustup",
+      "description": "Install rustup.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install rustup.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "rustup"
+      }
+    },
+    {
+      "id": "browsers-vivaldi-install",
+      "title": "Install Vivaldi",
+      "description": "Install Vivaldi.",
+      "category": "browsers",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Vivaldi.",
+      "details": "Installs the official vendor package and repository through the administrator helper. APT handles later updates.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "vivaldi"
+      }
+    },
+    {
+      "id": "development-vscode",
+      "title": "Install Visual Studio Code",
+      "description": "Install Visual Studio Code.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Visual Studio Code.",
+      "details": "Installs the official vendor package and repository through the administrator helper. APT handles later updates.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "check": "vscode"
+      }
+    },
+    {
+      "id": "applications-modernz",
+      "title": "Install ModernZ for mpv",
+      "description": "Install ModernZ’s mpv controller and icon font.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install ModernZ’s mpv controller and icon font.",
+      "details": "Installs a verified upstream source archive into your account. Backs up conflicting uosc controller scripts before removing them from mpv’s active scripts. Preserves other scripts, existing ModernZ files and preferences. Network access is required for missing files.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "modernz",
+        "files": [
+          {
+            "path": "$CONFIG/mpv/scripts/uosc",
+            "format": "absent"
+          },
+          {
+            "path": "$CONFIG/mpv/scripts/uosc.lua",
+            "format": "absent"
+          },
+          {
+            "path": "$CONFIG/mpv/scripts/uosc_shared.lua",
+            "format": "absent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "applications-thumbfast",
+      "title": "Install thumbfast for mpv",
+      "description": "Install seek previews for mpv controllers.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Show seek previews with thumbfast.",
+      "details": "Installs from a verified official upstream artifact into your account. ModernZ displays thumbnails through its native thumbfast integration. Preserves an existing thumbfast script and configuration. Network access is required for installation.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "thumbfast"
+      }
+    },
+    {
+      "id": "applications-appimage-support",
+      "title": "AppImage support",
+      "description": "Install the FUSE library for AppImages.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install the FUSE library for AppImages.",
+      "details": "Provides the FUSE 2 runtime needed by the qView AppImage.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "libfuse2t64"
+        ]
+      }
+    },
+    {
+      "id": "applications-qview",
+      "title": "Install qView AppImage",
+      "description": "Install qView AppImage.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install qView AppImage.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools",
+        "applications-appimage-support"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "qview"
+      }
+    },
+    {
+      "id": "development-blesh",
+      "title": "Install ble.sh",
+      "description": "Install ble.sh.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install ble.sh.",
+      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "blesh"
+      }
+    },
+    {
+      "id": "development-homebrew",
+      "title": "Install Homebrew and GCC",
+      "description": "Install Homebrew and GCC.",
+      "category": "development",
+      "scope": "System and your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Homebrew and GCC.",
+      "details": "The administrator helper prepares the standard /home/linuxbrew/.linuxbrew directory and Debian build prerequisites for your account. Homebrew and GCC install as your account from the official upstream release.",
+      "requires_admin": true,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "homebrew"
+      }
+    },
+    {
+      "id": "recovery-grub-snapshots",
+      "title": "Bootable GRUB snapshot previews",
+      "description": "List Timeshift snapshots in GRUB and preview root changes in RAM.",
+      "category": "recovery",
+      "scope": "System",
+      "risk": "High",
+      "desired": "Five-second GRUB menu with Timeshift snapshot previews",
+      "details": "Requires an existing compatible Btrfs @/@home layout, /boot inside root, GRUB and initramfs-tools. Home and other separately mounted data remain writable in previews. Permanent restore stays a separate Timeshift operation.",
+      "requires_admin": true,
+      "dependencies": [
+        "recovery-timeshift"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "grub-snapshots"
+      }
+    },
+    {
+      "id": "applications-gearlever",
+      "title": "Gear Lever update preferences",
+      "description": "Keep foreground AppImage updates and disable background update checks.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Background updates disabled",
+      "details": "Existing AppImage registrations remain intact.",
+      "requires_admin": false,
+      "dependencies": [
+        "flatpak-it-mijorus-gearlever"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$HOME/.var/app/it.mijorus.gearlever/config/gearlever.conf",
+            "format": "ini",
+            "payload": "gearlever.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "system-default-terminal",
+      "title": "Console as x-terminal-emulator",
+      "description": "Use the selected Console tab action for x-terminal-emulator requests.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "x-terminal-emulator opens a GNOME Console tab.",
+      "details": "Sets Debian's x-terminal-emulator alternative to xdg-terminal-exec, which uses the account's terminal preference.",
+      "requires_admin": true,
+      "dependencies": [
+        "development-default-terminal"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "console-default"
+      }
+    },
+    {
+      "id": "system-default-editor",
+      "title": "mcedit as the default terminal editor",
+      "description": "Set the system's default terminal editor to mcedit.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "mcedit as the default terminal editor",
+      "details": "Updates only the selected system default through the administrator helper.",
+      "requires_admin": true,
+      "dependencies": [
+        "apps-mc"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "editor-default"
+      }
+    },
+    {
+      "id": "system-root-mc-skin",
+      "title": "Midnight Commander skin for sudo",
+      "description": "Use the yadt256-defbg Midnight Commander skin with sudo.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "Midnight Commander skin for sudo",
+      "details": "Updates only the selected system default through the administrator helper.",
+      "requires_admin": true,
+      "dependencies": [
+        "apps-mc"
+      ],
+      "operation": {
+        "kind": "system",
+        "check": "mc-skin"
+      }
+    },
+    {
+      "id": "applications-qview-gearlever",
+      "title": "Register qView with Gear Lever",
+      "description": "Manage the qView AppImage and updates through Gear Lever.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "qView registered with its actual account AppImage path",
+      "details": "Keeps other AppImage registrations and adapts qView’s registration key to your own home directory.",
+      "requires_admin": false,
+      "dependencies": [
+        "applications-qview",
+        "flatpak-it-mijorus-gearlever"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$HOME/.var/app/it.mijorus.gearlever/config/gearlever.conf",
+            "format": "gearlever",
+            "payload": "gearlever-register.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "desktop-shortcut-copyq",
+      "title": "CopyQ shortcut",
+      "description": "Open the CopyQ main window with Super+V.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open the CopyQ main window with Super+V.",
+      "details": "Registers the shortcut with Trinity Input Actions.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-copyq"
+      ],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "copyq"
+      }
+    },
+    {
+      "id": "desktop-shortcut-smile",
+      "title": "Smile shortcut",
+      "description": "Open Smile with Super+period.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open Smile with Super+period.",
+      "details": "Registers the shortcut with Trinity Input Actions.",
+      "requires_admin": false,
+      "dependencies": [
+        "flatpak-it-mijorus-smile"
+      ],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "smile"
+      }
+    },
+    {
+      "id": "desktop-shortcut-browser",
+      "title": "Default browser shortcut",
+      "description": "Open the current default browser with Super+B.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open the current default browser with Super+B.",
+      "details": "Registers the shortcut with Trinity Input Actions.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "browser"
+      }
+    },
+    {
+      "id": "desktop-shortcut-system",
+      "title": "System folder shortcut",
+      "description": "Open system:/ with Super+E.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open system:/ with Super+E.",
+      "details": "Registers the shortcut with Trinity Input Actions.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "system"
+      }
+    },
+    {
+      "id": "desktop-shortcut-terminal",
+      "title": "Default terminal shortcut",
+      "description": "Open the current default terminal with Super+T.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open the current default terminal with Super+T.",
+      "details": "Registers the shortcut with Trinity Input Actions.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "terminal"
+      }
+    },
+    {
+      "id": "desktop-shortcut-monitor",
+      "title": "DDC/CI monitor shortcuts",
+      "description": "Black out and restore supported monitors with Super+minus and Super+plus.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Black out and restore supported monitors with Super+minus and Super+plus.",
+      "details": "Super+minus zeros brightness, contrast, and RGB gains where supported. Super+plus restores their reported maximum with contrast at 75%.",
+      "requires_admin": false,
+      "dependencies": [
+        "system-monitor-controls"
+      ],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "monitor"
+      }
+    }
+  ]
+}

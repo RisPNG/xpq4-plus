@@ -1,0 +1,13 @@
+# WinQ4
+
+WinQ4 applies selectable settings and installs applications after a Q4OS Trinity installation with the Pure profile. Choose the changes you want, review what they will do, then apply them from your Trinity account.
+
+The Windows XP Luna preset uses the official XPQ4 installer and applies the Q4OS panel icon, Euphoria screen saver, 1.00 scaling, and Redmond splash. Other choices cover applications and their defaults, shortcuts, development tools, and system recovery.
+
+## Installation
+
+Install the WinQ4 Debian package and open WinQ4 from the application menu. Select **Windows XP Luna desktop preset** under Appearance to configure XPQ4. The installer can ask for administrator approval. Sign out and back in to see the scaling and splash changes.
+
+See [development and package building](dev/README.md), [configuration maintenance](data/README.md), and [test coverage](tests/README.md).
+
+WinQ4 is available under the [BSD Zero Clause licence](LICENSE). External projects and bundled recovery components retain their own licences.

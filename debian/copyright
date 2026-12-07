@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: WinQ4
+Upstream-Contact: Ris Peng <hello@rispeng.com>
+Source: https://github.com/RisPNG/winq4
+
+Files: *
+Copyright: 2026 NIK FARIS AIMAN BIN NIK RAHIMAN
+License: 0BSD
+ Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Files: data/icons/hicolor/scalable/actions/select-all-symbolic.svg
+Copyright: Google LLC
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache licence is available in /usr/share/common-licenses/Apache-2.0.
+
+Files: data/recovery/grub-btrfs/41_snapshots-btrfs data/recovery/grub-btrfs/grub-btrfsd data/recovery/grub-btrfs/config data/recovery/grub-btrfs/grub-btrfs.LICENSE
+Copyright: Antynea and grub-btrfs contributors
+           2023 Pascal Jaeger
+License: GPL-3
+ The original source and copyright notices from grub-btrfs v4.14 are retained in these files. The complete GNU General Public License version 3 is supplied in data/recovery/grub-btrfs/grub-btrfs.LICENSE. On Debian systems it is also available at /usr/share/common-licenses/GPL-3.

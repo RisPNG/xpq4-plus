@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Ris Peng</vendor>
+  <vendor_url>https://rispeng.com</vendor_url>
+  <action id="com.rispeng.WinQ4.apply">
+    <description>Apply WinQ4 system settings</description>
+    <message>Authentication is required to apply the selected system changes</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER_PATH@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--apply</annotate>
+  </action>
+  <action id="com.rispeng.WinQ4.inspect">
+    <description>Inspect WinQ4 system settings</description>
+    <message>Inspect the current state of predefined system settings</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@HELPER_PATH@</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--inspect</annotate>
+  </action>
+</policyconfig>

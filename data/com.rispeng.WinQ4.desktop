@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WinQ4
+Comment=Choose and apply your Q4OS Trinity setup
+Exec=winq4
+Icon=com.rispeng.WinQ4
+Terminal=false
+Categories=GTK;Settings;
+Keywords=Q4OS;Trinity;setup;preferences;
+StartupNotify=true

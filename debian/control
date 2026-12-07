@@ -1,0 +1,19 @@
+Source: winq4
+Section: admin
+Priority: optional
+Maintainer: Ris Peng <hello@rispeng.com>
+Build-Depends: debhelper-compat (= 13), meson, ninja-build, valac, pkg-config,
+ blueprint-compiler (>= 0.16), libgtk-4-dev (>= 4.18), libadwaita-1-dev (>= 1.7),
+ libglib2.0-dev (>= 2.84), libjson-glib-dev,
+ gettext, python3, xvfb, xauth, dbus-x11
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/RisPNG/winq4
+
+Package: winq4
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, polkitd, pkexec, kmod, python3,
+ python3-gi, gir1.2-glib-2.0, ca-certificates, curl
+Description: Selectable post-install setup for Q4OS Trinity
+ Review and apply desktop, application and system preferences after installing
+ Q4OS Trinity with the Pure profile.

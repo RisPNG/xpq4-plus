@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "artifacts": {
+    "pacstall": {
+      "url": "https://github.com/pacstall/pacstall/releases/download/6.4.2/pacstall_6.4.2-pacstall1_all.deb",
+      "version": "6.4.2-pacstall1",
+      "format": "deb",
+      "sha256": "4bb216d8ec79d098d47d065ec0befe7173cb93890e43f14746425868a5e6a69e",
+      "bytes": 119686
+    },
+    "blesh": {
+      "url": "https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3-2.tar.xz",
+      "sha256": "bdcdcfff216495403adf82a701fe41675f64b64644dc77caabd3e015871ebd61",
+      "version": "0.4.0-devel3-2",
+      "format": "tar-prebuilt"
+    },
+    "easyvenv": {
+      "url": "https://github.com/RisPNG/easyvenv/releases/download/v1.0.0/easyvenv-linux-amd64.tar.gz",
+      "sha256": "bae13b1c19bf4878f0a878428a2e15f972e7ea74b16d63f4d9c38f3133d475f1",
+      "version": "1.0.0",
+      "format": "tar-binary"
+    },
+    "fetch": {
+      "url": "https://codeload.github.com/areofyl/fetch/tar.gz/7b19d22c2d8e4b7b2295cc625c9fdf87adcabbcd",
+      "version": "7b19d22c2d8e4b7b2295cc625c9fdf87adcabbcd",
+      "format": "tar-source",
+      "sha256": "bd0c04ddbf589825016306431b55f16a58816c9608b6167a8687bd1988d8a3e2",
+      "bytes": 3988483
+    },
+    "homebrew": {
+      "url": "https://codeload.github.com/Homebrew/brew/tar.gz/refs/tags/7.0.8",
+      "version": "7.0.8",
+      "format": "tar-source",
+      "sha256": "2823a11d81e7582d7ef9c44a85187462db92184133f9c9927f853b5c38d9538e",
+      "bytes": 4171783,
+      "commit": "a57af195cf9d7addb48bdb1204c9151313cd0057"
+    },
+    "qview": {
+      "url": "https://github.com/jurplel/qView/releases/download/7.1/qView-7.1-x86_64.AppImage",
+      "version": "7.1",
+      "format": "binary",
+      "sha256": "f02db7a00a689a9ded6bcbd9be5b9d3ea0379b7c5123f8bfaac4749025a6051a"
+    },
+    "starship": {
+      "url": "https://github.com/starship/starship/releases/download/v1.26.0/starship-x86_64-unknown-linux-musl.tar.gz",
+      "version": "v1.26.0",
+      "format": "tar-binary",
+      "sha256": "b7c232b0e8249d8e55a40beb79c5c43a7d370f3f9408bd215deb0170daeaadf3"
+    },
+    "mise": {
+      "url": "https://github.com/jdx/mise/releases/download/v2026.10.4/mise-v2026.10.4-linux-x64-musl.tar.gz",
+      "version": "v2026.10.4",
+      "format": "tar-binary",
+      "sha256": "593d57eaa0b6c1b8d3bb9eaa3a1c16b081cea10599276ce69bed2ad5dbe7c361"
+    },
+    "rustup": {
+      "url": "https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init",
+      "version": "1.29.1",
+      "format": "binary",
+      "sha256": "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71"
+    },
+    "modernz": {
+      "url": "https://codeload.github.com/Samillion/ModernZ/tar.gz/579897e8c974c380caa5017dc7b27a69123c1333",
+      "version": "579897e8c974c380caa5017dc7b27a69123c1333",
+      "format": "tar-source",
+      "sha256": "52085d596173f55efdb1c7ba195e2f9f8695872acb0a96960d77a6c6584f043c"
+    },
+    "thumbfast": {
+      "url": "https://codeload.github.com/po5/thumbfast/tar.gz/0f711de3138c9bd6718209d819ac54022c23ded2",
+      "version": "0f711de3138c9bd6718209d819ac54022c23ded2",
+      "format": "tar-source",
+      "sha256": "2d16e9172750c222f7357e3523e41ee9da8fc148fb1e4c0d5f6ac8a317c3a96e"
+    }
+  }
+}
