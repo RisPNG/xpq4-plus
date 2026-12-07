@@ -1,5 +1,5 @@
 project('winq4', ['vala', 'c'],
-  version: '0.1.1',
+  version: '0.2.0',
   meson_version: '>= 1.0',
   license: '0BSD',
   default_options: ['warning_level=2', 'buildtype=debugoptimized'])
@@ -8,7 +8,6 @@ gnome = import('gnome')
 i18n = import('i18n')
 add_project_arguments('-DGETTEXT_PACKAGE="winq4"', language: 'c')
 python = import('python').find_installation('python3')
-blueprint = find_program('blueprint-compiler', version: '>= 0.16')
 common_dependencies = [
   dependency('glib-2.0', version: '>= 2.84'),
   dependency('gobject-2.0'),
@@ -17,8 +16,7 @@ common_dependencies = [
   dependency('json-glib-1.0', version: '>= 1.8'),
 ]
 ui_dependencies = common_dependencies + [
-  dependency('gtk4', version: '>= 4.18'),
-  dependency('libadwaita-1', version: '>= 1.7'),
+  dependency('gtk+-3.0', version: '>= 3.24'),
 ]
 
 configuration = configuration_data()

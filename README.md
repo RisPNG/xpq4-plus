@@ -1,6 +1,6 @@
 # WinQ4
 
-WinQ4 applies selectable settings and installs applications after a Q4OS Trinity installation with the Pure profile. Choose the changes you want, review what they will do, then apply them from your Trinity account.
+WinQ4 applies selectable settings and installs applications after a Q4OS Trinity installation with the Pure profile. Choose the changes you want, review what they will do, then apply them from your Trinity account. The setup wizard uses Q4OS's GTK theme for its controls and Trinity's window decorations.
 
 The Windows XP Luna preset uses the official XPQ4 installer and applies the Q4OS panel icon, Euphoria screen saver, 1.00 scaling, and Redmond splash. Other choices cover applications and their defaults, shortcuts, development tools, and system recovery.
 

@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="winq4">
+  <requires lib="gtk+" version="3.24"/>
+  <template class="WinQ4Window" parent="GtkApplicationWindow">
+    <property name="title" translatable="yes">WinQ4 Setup</property>
+    <property name="icon-name">com.rispeng.WinQ4</property>
+    <property name="width-request">360</property>
+    <property name="height-request">360</property>
+    <child>
+      <object class="GtkStack" id="page_stack">
+        <property name="visible">True</property>
+        <child>
+          <object class="GtkBox">
+            <property name="visible">True</property>
+            <property name="orientation">vertical</property>
+            <child>
+              <object class="GtkBox">
+                <property name="visible">True</property>
+                <property name="spacing">16</property>
+                <property name="border-width">14</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="orientation">vertical</property>
+                    <property name="spacing">4</property>
+                    <property name="hexpand">True</property>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="xalign">0</property>
+                        <property name="label" translatable="yes">Choose changes</property>
+                        <attributes>
+                          <attribute name="weight" value="bold"/>
+                        </attributes>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel">
+                        <property name="visible">True</property>
+                        <property name="xalign">0</property>
+                        <property name="wrap">True</property>
+                        <property name="label" translatable="yes">Check the changes you want to apply to your Q4OS Trinity setup.</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkImage">
+                    <property name="visible">True</property>
+                    <property name="icon-name">com.rispeng.WinQ4</property>
+                    <property name="pixel-size">40</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator">
+                <property name="visible">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="selection_body">
+                <property name="visible">True</property>
+                <property name="orientation">vertical</property>
+                <property name="vexpand">True</property>
+                <property name="spacing">8</property>
+                <property name="border-width">14</property>
+                <child>
+                  <object class="GtkSearchEntry" id="search_entry">
+                    <property name="visible">True</property>
+                    <property name="placeholder-text" translatable="yes">Search changes</property>
+                    <property name="width-chars">8</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="spacing">8</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="visible">True</property>
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">2</property>
+                        <property name="hexpand">True</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="visible">True</property>
+                            <property name="xalign">0</property>
+                            <property name="label" translatable="yes">_Category</property>
+                            <property name="use-underline">True</property>
+                            <property name="mnemonic-widget">category_filter</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkComboBoxText" id="category_filter">
+                            <property name="visible">True</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="visible">True</property>
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">2</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="visible">True</property>
+                            <property name="xalign">0</property>
+                            <property name="label" translatable="yes">_Show</property>
+                            <property name="use-underline">True</property>
+                            <property name="mnemonic-widget">status_filter</property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkComboBoxText" id="status_filter">
+                            <property name="visible">True</property>
+                            <items>
+                              <item translatable="yes">All settings</item>
+                              <item translatable="yes">Differences</item>
+                              <item translatable="yes">Already matching</item>
+                              <item translatable="yes">Unavailable</item>
+                            </items>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel" id="detection_label">
+                    <property name="xalign">0</property>
+                    <property name="wrap">True</property>
+                    <property name="wrap-mode">word-char</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkPaned" id="choice_panes">
+                    <property name="visible">True</property>
+                    <property name="vexpand">True</property>
+                    <property name="wide-handle">True</property>
+                    <child>
+                      <object class="GtkScrolledWindow">
+                        <property name="visible">True</property>
+                        <property name="shadow-type">in</property>
+                        <property name="hscrollbar-policy">automatic</property>
+                        <property name="min-content-width">130</property>
+                        <child>
+                          <object class="GtkTreeView" id="option_tree">
+                            <property name="visible">True</property>
+                            <property name="can-focus">True</property>
+                            <property name="enable-search">False</property>
+                            <property name="search-column">0</property>
+                            <property name="show-expanders">True</property>
+                            <property name="enable-tree-lines">True</property>
+                          </object>
+                        </child>
+                      </object>
+                      <packing>
+                        <property name="resize">True</property>
+                        <property name="shrink">False</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkScrolledWindow" id="details_scroller">
+                        <property name="visible">True</property>
+                        <property name="shadow-type">in</property>
+                        <property name="hscrollbar-policy">never</property>
+                        <property name="min-content-width">130</property>
+                        <child>
+                          <object class="GtkViewport">
+                            <property name="visible">True</property>
+                            <property name="shadow-type">none</property>
+                            <child>
+                              <object class="GtkLabel" id="details_label">
+                                <property name="visible">True</property>
+                                <property name="xalign">0</property>
+                                <property name="yalign">0</property>
+                                <property name="wrap">True</property>
+                                <property name="wrap-mode">word-char</property>
+                                <property name="selectable">True</property>
+                                <property name="margin">10</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                      <packing>
+                        <property name="resize">True</property>
+                        <property name="shrink">False</property>
+                      </packing>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="visible">True</property>
+                    <property name="spacing">8</property>
+                    <child>
+                      <object class="GtkButton" id="bulk_button">
+                        <property name="visible">True</property>
+                        <property name="label" translatable="yes">Select all</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="visible">True</property>
+                        <property name="label" translatable="yes">_Refresh</property>
+                        <property name="use-underline">True</property>
+                        <property name="action-name">app.refresh</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton">
+                        <property name="visible">True</property>
+                        <property name="label" translatable="yes">_About</property>
+                        <property name="use-underline">True</property>
+                        <property name="action-name">app.about</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkLabel" id="shown_label">
+                        <property name="visible">True</property>
+                        <property name="hexpand">True</property>
+                        <property name="xalign">1</property>
+                        <property name="ellipsize">end</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSeparator">
+                <property name="visible">True</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="visible">True</property>
+                <property name="spacing">6</property>
+                <property name="border-width">10</property>
+                <child>
+                  <object class="GtkLabel" id="selected_label">
+                    <property name="visible">True</property>
+                    <property name="hexpand">True</property>
+                    <property name="xalign">0</property>
+                    <property name="ellipsize">end</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="review_button">
+                    <property name="visible">True</property>
+                    <property name="can-default">True</property>
+                    <property name="label" translatable="yes">_Next</property>
+                    <property name="use-underline">True</property>
+                    <property name="tooltip-text" translatable="yes">Review changes</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="cancel_button">
+                    <property name="visible">True</property>
+                    <property name="label" translatable="yes">Cancel</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+          <packing>
+            <property name="name">preferences</property>
+          </packing>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

@@ -4,29 +4,33 @@ namespace WinQ4 {
         [GtkChild] private unowned Gtk.Label heading;
         [GtkChild] private unowned Gtk.Label summary_label;
         [GtkChild] private unowned Gtk.Label approval_label;
-        [GtkChild] private unowned Adw.PreferencesGroup changes_group;
-        [GtkChild] private unowned Adw.PreferencesGroup results_group;
+        [GtkChild] private unowned Gtk.Frame changes_frame;
+        [GtkChild] private unowned Gtk.Box changes_group;
+        [GtkChild] private unowned Gtk.Frame results_frame;
+        [GtkChild] private unowned Gtk.Box results_group;
+        [GtkChild] private unowned Gtk.ScrolledWindow scroller;
         [GtkChild] private unowned Gtk.Box progress_box;
         [GtkChild] private unowned Gtk.Label current_label;
         [GtkChild] private unowned Gtk.ProgressBar progress_bar;
         [GtkChild] private unowned Gtk.Label stop_label;
+        [GtkChild] private unowned Gtk.Expander output;
         [GtkChild] private unowned Gtk.TextView output_view;
         [GtkChild] private unowned Gtk.Button back_button;
         [GtkChild] private unowned Gtk.Button retry_button;
         [GtkChild] private unowned Gtk.Button stop_button;
         [GtkChild] private unowned Gtk.Button apply_button;
+        [GtkChild] private unowned Gtk.Button close_button;
 
         public Catalogue catalogue { get; construct; }
         public bool running { get { return session.running; } }
         public signal void back_requested ();
+        public signal void close_requested ();
         public signal void finished ();
 
         private SetupSession session;
         private ChangePlan? plan;
-        private GenericArray<Gtk.Widget> change_rows = new GenericArray<Gtk.Widget> ();
-        private GenericArray<Gtk.Widget> result_widgets = new GenericArray<Gtk.Widget> ();
-        private HashTable<string, Adw.ActionRow> result_rows =
-            new HashTable<string, Adw.ActionRow> (str_hash, str_equal);
+        private HashTable<string, Gtk.Label> result_rows =
+            new HashTable<string, Gtk.Label> (str_hash, str_equal);
         private HashTable<string, bool> finished_options =
             new HashTable<string, bool> (str_hash, str_equal);
         private uint completed_count;
@@ -39,6 +43,11 @@ namespace WinQ4 {
             back_button.clicked.connect (() => back_requested ());
             apply_button.clicked.connect (() => apply_plan.begin ());
             stop_button.clicked.connect (() => request_stop ());
+            close_button.clicked.connect (() => close_requested ());
+            map.connect (() => {
+                if (apply_button.visible && apply_button.sensitive)
+                    apply_button.grab_default ();
+            });
             retry_button.clicked.connect (() => {
                 try {
                     review_plan (new ChangePlan (this.catalogue));
@@ -49,22 +58,16 @@ namespace WinQ4 {
             session.notify["running"].connect (() => notify_property ("running"));
             session.progress.connect ((option, text) => {
                 current_label.label = option.title;
+                result_rows.lookup (option.id).label = _("In progress");
                 record_output ("[%s] %s".printf (option.title, text));
             });
             session.administrator_output.connect ((text) => record_output (text));
             session.completed.connect ((option, success, text) => {
                 completed_count++;
                 finished_options.insert (option.id, true);
-                if (success)
-                    option.selected = false;
-                else
+                if (!success)
                     failure_count++;
-                var row = result_rows.lookup (option.id);
-                if (row != null) {
-                    row.subtitle = text;
-                    row.add_suffix (new Gtk.Image.from_icon_name (
-                        success ? "emblem-ok-symbolic" : "dialog-warning-symbolic"));
-                }
+                result_rows.lookup (option.id).label = text;
                 progress_bar.fraction = (double) completed_count / plan.options.get_n_items ();
                 progress_bar.text = _("%u of %u finished").printf (
                     completed_count, plan.options.get_n_items ());
@@ -79,21 +82,21 @@ namespace WinQ4 {
             has_started = false;
             completed_count = 0;
             failure_count = 0;
-            foreach (var row in change_rows)
+            foreach (var row in changes_group.get_children ())
                 changes_group.remove (row);
-            change_rows = new GenericArray<Gtk.Widget> ();
-            foreach (var row in result_widgets)
+            foreach (var row in results_group.get_children ())
                 results_group.remove (row);
-            result_widgets = new GenericArray<Gtk.Widget> ();
             result_rows.remove_all ();
             finished_options.remove_all ();
             output_view.buffer.text = "";
             heading.label = _("Review changes");
             summary_label.label = plan.summary;
             approval_label.visible = plan.requires_admin;
-            changes_group.visible = true;
-            results_group.visible = false;
+            changes_frame.visible = true;
+            results_frame.visible = false;
             progress_box.visible = false;
+            output.visible = false;
+            output.expanded = false;
             stop_label.visible = false;
             progress_bar.fraction = 0;
             back_button.sensitive = true;
@@ -101,31 +104,36 @@ namespace WinQ4 {
             stop_button.visible = false;
             apply_button.visible = true;
             apply_button.sensitive = plan.options.get_n_items () > 0;
+            close_button.label = _("_Cancel");
+            close_button.visible = true;
+            if (get_mapped () && apply_button.sensitive)
+                apply_button.grab_default ();
+            scroller.get_vadjustment ().value = 0;
             for (uint i = 0; i < plan.options.get_n_items (); i++) {
                 var option = (Option) plan.options.get_item (i);
-                var row = new Adw.ExpanderRow ();
-                row.title = option.title;
-                row.subtitle = option.requires_admin
+                var row = new Gtk.Expander (null);
+                var title = new Gtk.Label (option.title);
+                title.xalign = 0;
+                title.wrap = true;
+                title.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                row.label_widget = title;
+                string scope = option.requires_admin
                     ? _("%s · Administrator approval").printf (option.scope) : option.scope;
                 if (!option.selected)
-                    row.subtitle = _("Required dependency · %s").printf (row.subtitle);
-                row.title_lines = 0;
-                row.subtitle_lines = 0;
-                row.use_markup = false;
+                    scope = _("Required dependency · %s").printf (scope);
                 row.expanded = true;
-                var details = new Gtk.Label (_("Desired: %s\n\n%s\n\n%s").printf (
-                    option.desired, option.details, option.risk));
+                var details = new Gtk.Label (_("%s\nDesired: %s\n\n%s\n\n%s").printf (
+                    scope, option.desired, option.details, option.risk));
                 details.xalign = 0;
                 details.wrap = true;
                 details.wrap_mode = Pango.WrapMode.WORD_CHAR;
                 details.selectable = true;
-                details.margin_start = 18;
-                details.margin_end = 18;
-                details.margin_top = 12;
-                details.margin_bottom = 18;
-                row.add_row (details);
-                changes_group.add (row);
-                change_rows.add (row);
+                details.margin_start = 16;
+                details.margin_end = 8;
+                details.margin_bottom = 8;
+                row.add (details);
+                changes_group.pack_start (row, false, true);
+                row.show_all ();
             }
         }
 
@@ -139,27 +147,42 @@ namespace WinQ4 {
             if (plan == null || running || has_started)
                 return;
             has_started = true;
-            changes_group.visible = false;
-            results_group.visible = true;
+            changes_frame.visible = false;
+            results_frame.visible = true;
             progress_box.visible = true;
+            output.visible = true;
+            approval_label.visible = false;
             heading.label = _("Applying changes");
             summary_label.label = _("Changes are applied in order and checked afterwards.");
+            current_label.label = _("Starting the reviewed changes…");
+            var window = get_toplevel () as Gtk.Window;
+            if (window != null)
+                window.set_default (null);
             back_button.sensitive = false;
             apply_button.visible = false;
+            close_button.visible = false;
             stop_button.visible = true;
             stop_button.sensitive = true;
             progress_bar.text = _("0 of %u finished").printf (plan.options.get_n_items ());
+            scroller.get_vadjustment ().value = 0;
             for (uint i = 0; i < plan.options.get_n_items (); i++) {
                 var option = (Option) plan.options.get_item (i);
-                var row = new Adw.ActionRow ();
-                row.title = option.title;
-                row.subtitle = _("Waiting");
-                row.title_lines = 0;
-                row.subtitle_lines = 0;
-                row.use_markup = false;
-                results_group.add (row);
-                result_widgets.add (row);
-                result_rows.insert (option.id, row);
+                var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
+                var title = new Gtk.Label (option.title);
+                title.xalign = 0;
+                title.wrap = true;
+                title.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                row.pack_start (title, false, true);
+                var result = new Gtk.Label (_("Waiting"));
+                result.xalign = 0;
+                result.wrap = true;
+                result.wrap_mode = Pango.WrapMode.WORD_CHAR;
+                result.selectable = true;
+                result.margin_start = 8;
+                row.pack_start (result, false, true);
+                results_group.pack_start (row, false, true);
+                row.show_all ();
+                result_rows.insert (option.id, result);
             }
             try {
                 yield session.execute (plan);
@@ -182,7 +205,7 @@ namespace WinQ4 {
             for (uint i = 0; i < plan.options.get_n_items (); i++) {
                 var option = (Option) plan.options.get_item (i);
                 if (!finished_options.contains (option.id))
-                    result_rows.lookup (option.id).subtitle = _("Not applied");
+                    result_rows.lookup (option.id).label = _("Not applied");
             }
             current_label.label = _("%u changes finished; %u failed.").printf (
                 completed_count, failure_count);
@@ -196,6 +219,10 @@ namespace WinQ4 {
                     remaining++;
             }
             retry_button.visible = remaining > 0;
+            close_button.label = _("_Finish");
+            close_button.visible = true;
+            if (get_mapped ())
+                close_button.grab_default ();
             finished ();
         }
 

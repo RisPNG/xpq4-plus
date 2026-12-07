@@ -16,7 +16,7 @@ private WinQ4.Option settings_option (string id, string category, string entries
     return new WinQ4.Option (parser.get_root ().get_object ());
 }
 
-private WinQ4.Catalogue fixture_catalogue () throws GLib.Error {
+private WinQ4.Catalogue fixture_catalogue (string desktop_details = "Changes the named test preferences.") throws GLib.Error {
     var settings = new GLib.Settings ("com.rispeng.WinQ4");
     settings.reset ("window-width");
     settings.reset ("window-height");
@@ -26,7 +26,7 @@ private WinQ4.Catalogue fixture_catalogue () throws GLib.Error {
     catalogue.options.remove_all ();
     catalogue.options.append (settings_option ("desktop", "desktop", """
       [{"schema":"com.rispeng.WinQ4","key":"window-width","value":"1111"}]
-    """));
+    """, "[]", desktop_details));
     catalogue.options.append (settings_option ("matching", "desktop", """
       [{"schema":"com.rispeng.WinQ4","key":"window-width","value":"%s"}]
     """.printf (default_width)));
@@ -62,15 +62,11 @@ private WinQ4.Catalogue fixture_catalogue () throws GLib.Error {
 
 private void bulk_selection () {
     try {
-        var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
-        assert (theme.has_icon ("select-all-symbolic"));
         var catalogue = fixture_catalogue ();
         var window = new WinQ4.Window (application, catalogue);
-        var sidebar = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "sidebar_button");
-        assert (theme.has_icon (sidebar.icon_name));
         var bulk = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "bulk_button");
-        var navigation = (Gtk.ListBox) window.get_template_child (typeof (WinQ4.Window), "navigation");
-        var filter = (Gtk.DropDown) window.get_template_child (typeof (WinQ4.Window), "status_filter");
+        var categories = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "category_filter");
+        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
         var selected = (Gtk.Label) window.get_template_child (typeof (WinQ4.Window), "selected_label");
         bulk.clicked ();
         assert (((WinQ4.Option) catalogue.options.get_item (0)).selected);
@@ -80,15 +76,15 @@ private void bulk_selection () {
         assert (((WinQ4.Option) catalogue.options.get_item (4)).selected);
         assert (((WinQ4.Option) catalogue.options.get_item (5)).selected);
         assert (selected.label == "4 changes selected");
-        navigation.select_row (navigation.get_row_at_index (4));
+        categories.set_active_id ("browsers");
         bulk.clicked ();
         assert (!((WinQ4.Option) catalogue.options.get_item (4)).selected);
         assert (((WinQ4.Option) catalogue.options.get_item (0)).selected);
         assert (((WinQ4.Option) catalogue.options.get_item (3)).selected);
         assert (((WinQ4.Option) catalogue.options.get_item (5)).selected);
         assert (selected.label == "3 changes selected");
-        navigation.select_row (navigation.get_row_at_index (0));
-        filter.selected = 2;
+        categories.set_active_id ("all");
+        filter.active = 2;
         assert (!bulk.sensitive);
         assert (!((WinQ4.Option) catalogue.options.get_item (1)).selected);
         assert (selected.label == "3 changes selected");
@@ -103,11 +99,11 @@ private void search_and_status () {
         var catalogue = fixture_catalogue ();
         var window = new WinQ4.Window (application, catalogue);
         var search = (Gtk.SearchEntry) window.get_template_child (typeof (WinQ4.Window), "search_entry");
-        var filter = (Gtk.DropDown) window.get_template_child (typeof (WinQ4.Window), "status_filter");
+        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
         var shown = (Gtk.Label) window.get_template_child (typeof (WinQ4.Window), "shown_label");
         var bulk = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "bulk_button");
         assert (shown.label == "6 settings shown");
-        filter.selected = 1;
+        filter.active = 1;
         assert (shown.label == "4 settings shown");
         search.text = "APPEARANCE";
         search.search_changed ();
@@ -116,7 +112,7 @@ private void search_and_status () {
         bulk.clicked ();
         search.text = "";
         search.search_changed ();
-        filter.selected = 3;
+        filter.active = 3;
         assert (shown.label == "1 setting shown");
         assert (!bulk.sensitive);
         assert (((WinQ4.Option) catalogue.options.get_item (3)).selected);
@@ -131,23 +127,68 @@ private void remove_unavailable_selection () {
         var catalogue = fixture_catalogue ();
         var option = (WinQ4.Option) catalogue.options.get_item (2);
         option.selected = true;
-        var row = new WinQ4.OptionRow (option);
-        var selection = (Gtk.CheckButton) row.get_template_child (typeof (WinQ4.OptionRow), "selection");
-        assert (selection.active);
-        assert (selection.sensitive);
-        selection.active = false;
+        var window = new WinQ4.Window (application, catalogue);
+        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
+        var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
+        var toggle = (Gtk.CellRendererToggle) tree.get_column (0).get_cells ().nth_data (0);
+        filter.active = 3;
+        toggle.toggled ("0:0");
         assert (!option.selected);
-        assert (!selection.sensitive);
+        toggle.toggled ("0:0");
+        assert (!option.selected);
+        window.destroy ();
     } catch (GLib.Error error) {
         GLib.error ("UI unavailable selection test failed: %s", error.message);
     }
 }
 
-private uint expander_count (Gtk.Widget widget) {
-    uint count = (widget is Adw.ExpanderRow) ? 1 : 0;
-    for (var child = widget.get_first_child (); child != null; child = child.get_next_sibling ())
-        count += expander_count (child);
-    return count;
+private void inspect_without_queuing () {
+    try {
+        var catalogue = fixture_catalogue ();
+        var paths = new GLib.StringBuilder ();
+        for (int i = 0; i < 24; i++)
+            paths.append_printf ("/etc/winq4/preferences/setting-%02d.conf ", i);
+        catalogue.options.append (settings_option ("configuration", "desktop", """
+            [{"schema":"com.rispeng.WinQ4","key":"window-width","value":"1111"}]
+        """, "[]", paths.str));
+        var window = new WinQ4.Window (application, catalogue);
+        var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
+        var details = (Gtk.Label) window.get_template_child (typeof (WinQ4.Window), "details_label");
+        var review = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
+        var scroller = (Gtk.ScrolledWindow) window.get_template_child (typeof (WinQ4.Window), "details_scroller");
+        var scroll = scroller.get_vadjustment ();
+        var table = (Atk.Table) tree.get_accessible ();
+        assert (table.ref_at (1, 0).get_name () == "desktop choice");
+        var category_path = new Gtk.TreePath.from_string ("0");
+        tree.collapse_row (category_path);
+        tree.expand_row (category_path, false);
+        assert (table.ref_at (1, 0).get_name () == "desktop choice");
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:3"), tree.expander_column, false);
+        window.set_default_size (360, 520);
+        window.present ();
+        assert (details.get_text ().contains ("configuration choice"));
+        while (scroll.upper <= scroll.page_size)
+            GLib.MainContext.default ().iteration (true);
+        scroll.value = scroll.upper;
+        assert (scroll.value > 0);
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:1"), tree.expander_column, false);
+        assert (scroll.value == 0);
+        assert (details.get_text ().contains ("matching choice"));
+        assert (details.get_text ().contains ("Current"));
+        assert (details.get_text ().contains ("Desired"));
+        assert (!review.sensitive);
+
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:0"), tree.expander_column, false);
+        assert (details.get_text ().contains ("desktop choice"));
+        assert (!review.sensitive);
+        var toggle = (Gtk.CellRendererToggle) tree.get_column (0).get_cells ().nth_data (0);
+        toggle.toggled ("0:0");
+        assert (((WinQ4.Option) catalogue.options.get_item (0)).selected);
+        assert (review.sensitive);
+        window.destroy ();
+    } catch (GLib.Error error) {
+        GLib.error ("UI details test failed: %s", error.message);
+    }
 }
 
 private void global_review () {
@@ -155,21 +196,34 @@ private void global_review () {
         var catalogue = fixture_catalogue ();
         ((WinQ4.Option) catalogue.options.get_item (5)).selected = true;
         var window = new WinQ4.Window (application, catalogue);
-        var navigation = (Gtk.ListBox) window.get_template_child (typeof (WinQ4.Window), "navigation");
+        var categories = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "category_filter");
         var button = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
         var pages = (Gtk.Stack) window.get_template_child (typeof (WinQ4.Window), "page_stack");
-        navigation.select_row (navigation.get_row_at_index (2));
+        categories.set_active_id ("appearance");
         assert (button.sensitive);
         button.clicked ();
         assert (pages.visible_child_name == "review");
         var review = (WinQ4.ReviewPage) pages.get_child_by_name ("review");
-        var changes = (Adw.PreferencesGroup) review.get_template_child (typeof (WinQ4.ReviewPage), "changes_group");
-        assert (expander_count (changes) == 2);
+        var changes = (Gtk.Box) review.get_template_child (typeof (WinQ4.ReviewPage), "changes_group");
+        assert (changes.get_children ().length () == 2);
+        var dependency = (Gtk.Expander) changes.get_children ().nth_data (0);
+        assert (((Gtk.Label) dependency.label_widget).get_text () == "desktop choice");
+        assert (((Gtk.Label) dependency.get_child ()).get_text ().contains ("Required dependency"));
         var back = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "back_button");
         back.clicked ();
         assert (pages.visible_child_name == "preferences");
         assert (((WinQ4.Option) catalogue.options.get_item (5)).selected);
-        window.destroy ();
+        window.present ();
+        button.clicked ();
+        bool closed = false;
+        window.destroy.connect (() => closed = true);
+        var cancel = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "close_button");
+        cancel.clicked ();
+        while (!closed)
+            GLib.MainContext.default ().iteration (true);
+        assert (((WinQ4.Option) catalogue.options.get_item (5)).selected);
+        var settings = new GLib.Settings ("com.rispeng.WinQ4");
+        assert (!settings.get_boolean ("window-maximised"));
     } catch (GLib.Error error) {
         GLib.error ("UI review test failed: %s", error.message);
     }
@@ -184,16 +238,26 @@ private void apply_and_verify () {
         review.review_plan (new WinQ4.ChangePlan (catalogue));
         var apply = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "apply_button");
         var heading = (Gtk.Label) review.get_template_child (typeof (WinQ4.ReviewPage), "heading");
+        var progress = (Gtk.ProgressBar) review.get_template_child (typeof (WinQ4.ReviewPage), "progress_bar");
+        var close = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "close_button");
+        assert (!progress.get_parent ().visible);
         bool done = false;
+        bool close_requested = false;
+        review.close_requested.connect (() => close_requested = true);
         review.finished.connect (() => done = true);
         apply.clicked ();
         while (!done)
             GLib.MainContext.default ().iteration (true);
         assert (!review.running);
         assert (heading.label == "Changes complete");
+        assert (progress.get_parent ().visible);
+        assert (progress.fraction == 1.0);
         assert (option.state == WinQ4.OptionState.MATCHING);
         assert (!option.selected);
         assert (new GLib.Settings ("com.rispeng.WinQ4").get_int ("window-width") == 1111);
+        assert (close.visible);
+        close.clicked ();
+        assert (close_requested);
     } catch (GLib.Error error) {
         GLib.error ("UI apply test failed: %s", error.message);
     }
@@ -213,12 +277,14 @@ private void stop_after_current () {
         var apply = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "apply_button");
         var heading = (Gtk.Label) review.get_template_child (typeof (WinQ4.ReviewPage), "heading");
         var retry = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "retry_button");
+        var progress = (Gtk.ProgressBar) review.get_template_child (typeof (WinQ4.ReviewPage), "progress_bar");
         bool done = false;
         review.finished.connect (() => done = true);
         apply.clicked ();
         while (!done)
             GLib.MainContext.default ().iteration (true);
         assert (heading.label == "Stopped");
+        assert (progress.fraction == 0.5);
         assert (!first.selected);
         assert (first.state == WinQ4.OptionState.MATCHING);
         assert (second.selected);
@@ -228,8 +294,8 @@ private void stop_after_current () {
         assert (retry.visible);
         retry.clicked ();
         assert (heading.label == "Review changes");
-        assert (expander_count ((Gtk.Widget) review.get_template_child (
-            typeof (WinQ4.ReviewPage), "changes_group")) == 1);
+        var pending = (Gtk.Box) review.get_template_child (typeof (WinQ4.ReviewPage), "changes_group");
+        assert (pending.get_children ().length () == 1);
     } catch (GLib.Error error) {
         GLib.error ("UI stop test failed: %s", error.message);
     }
@@ -237,15 +303,17 @@ private void stop_after_current () {
 
 private void narrow_navigation () {
     try {
-        var catalogue = fixture_catalogue ();
-        catalogue.options.append (settings_option ("long-path", "desktop", """
-          [{"schema":"com.rispeng.WinQ4","key":"window-width","value":"1111"}]
-        """, "[]", "Read /usr/local/share/miubian/configuration/this-is-a-long-unbroken-configuration-path-used-to-check-that-technical-details-fit-the-narrow-window.toml"));
+        var catalogue = fixture_catalogue ("Read /usr/local/share/miubian/configuration/this-is-a-long-unbroken-configuration-path-used-to-check-that-technical-details-fit-the-narrow-window.toml");
         var window = new WinQ4.Window (application, catalogue);
+        assert (window.decorated);
+        assert (window.get_titlebar () == null);
         window.set_default_size (360, 760);
+        var search = (Gtk.SearchEntry) window.get_template_child (typeof (WinQ4.Window), "search_entry");
+        search.text = "long-unbroken";
+        search.search_changed ();
         bool allocated = false;
         window.add_tick_callback (() => {
-            if (window.get_width () == 0)
+            if (window.get_allocated_width () <= 1)
                 return GLib.Source.CONTINUE;
             allocated = true;
             return GLib.Source.REMOVE;
@@ -253,42 +321,35 @@ private void narrow_navigation () {
         window.present ();
         while (!allocated)
             GLib.MainContext.default ().iteration (true);
-        var split = (Adw.OverlaySplitView) window.get_template_child (typeof (WinQ4.Window), "split");
-        var sidebar = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "sidebar_button");
         var review = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
-        assert (split.collapsed);
-        assert (!split.show_sidebar);
-        assert (sidebar.visible);
-        assert (window.get_width () <= 360);
-        Graphene.Rect bounds;
-        assert (review.compute_bounds (window, out bounds));
-        assert (bounds.origin.x >= 0);
-        assert (bounds.origin.x + bounds.size.width <= window.get_width ());
-        sidebar.clicked ();
-        assert (split.show_sidebar);
-        var navigation = (Gtk.ListBox) window.get_template_child (typeof (WinQ4.Window), "navigation");
-        navigation.select_row (navigation.get_row_at_index (1));
-        navigation.row_activated (navigation.get_row_at_index (1));
-        assert (!split.show_sidebar);
+        assert (window.get_allocated_width () <= 360);
+        int x;
+        int y;
+        assert (review.translate_coordinates (window, 0, 0, out x, out y));
+        assert (x >= 0 && x + review.get_allocated_width () <= window.get_allocated_width ());
         ((WinQ4.Option) catalogue.options.get_item (0)).selected = true;
         review.clicked ();
+        var pages = (Gtk.Stack) window.get_template_child (typeof (WinQ4.Window), "page_stack");
+        var review_page = (WinQ4.ReviewPage) pages.get_child_by_name ("review");
+        var apply = (Gtk.Button) review_page.get_template_child (typeof (WinQ4.ReviewPage), "apply_button");
         allocated = false;
         window.add_tick_callback (() => {
+            if (apply.get_allocated_width () <= 1)
+                return GLib.Source.CONTINUE;
             allocated = true;
             return GLib.Source.REMOVE;
         });
         while (!allocated)
             GLib.MainContext.default ().iteration (true);
-        var pages = (Gtk.Stack) window.get_template_child (typeof (WinQ4.Window), "page_stack");
-        var review_page = (WinQ4.ReviewPage) pages.get_child_by_name ("review");
+        assert (window.get_allocated_width () <= 360);
         Gtk.Button[] controls = {
             (Gtk.Button) review_page.get_template_child (typeof (WinQ4.ReviewPage), "back_button"),
-            (Gtk.Button) review_page.get_template_child (typeof (WinQ4.ReviewPage), "apply_button")
+            apply,
+            (Gtk.Button) review_page.get_template_child (typeof (WinQ4.ReviewPage), "close_button")
         };
         foreach (var control in controls) {
-            assert (control.compute_bounds (window, out bounds));
-            assert (bounds.origin.x >= 0);
-            assert (bounds.origin.x + bounds.size.width <= window.get_width ());
+            assert (control.translate_coordinates (window, 0, 0, out x, out y));
+            assert (x >= 0 && x + control.get_allocated_width () <= window.get_allocated_width ());
         }
         window.destroy ();
     } catch (GLib.Error error) {
@@ -305,7 +366,7 @@ int main (string[] args) {
     }
     GLib.Environment.set_variable ("XDG_RUNTIME_DIR", runtime, true);
     GLib.Test.init (ref args);
-    Adw.init ();
+    Gtk.init (ref args);
     application = new WinQ4.Application ();
     try {
         application.register ();
@@ -315,7 +376,8 @@ int main (string[] args) {
     GLib.Test.add_func ("/ui/bulk-selection-retains-hidden-choices", bulk_selection);
     GLib.Test.add_func ("/ui/search-and-status-filter", search_and_status);
     GLib.Test.add_func ("/ui/remove-unavailable-selection", remove_unavailable_selection);
-    GLib.Test.add_func ("/ui/global-review-resolves-dependencies", global_review);
+    GLib.Test.add_func ("/ui/inspect-without-queuing", inspect_without_queuing);
+    GLib.Test.add_func ("/ui/global-review-resolves-dependencies-and-can-be-canceled", global_review);
     GLib.Test.add_func ("/ui/apply-and-verify", apply_and_verify);
     GLib.Test.add_func ("/ui/stop-after-current-and-review-remaining", stop_after_current);
     GLib.Test.add_func ("/ui/narrow-navigation-and-footer", narrow_navigation);

@@ -13,15 +13,11 @@ core_library = static_library('winq4-core', core_sources, config_source,
 core_dependency = declare_dependency(link_with: core_library, dependencies: common_dependencies,
   include_directories: include_directories('.'))
 
-blueprints = files('ui/window.blp', 'ui/option-row.blp', 'ui/review-page.blp')
-ui_templates = custom_target('ui-templates', input: blueprints,
-  output: ['window.ui', 'option-row.ui', 'review-page.ui'],
-  command: [blueprint, 'batch-compile', '@OUTDIR@', meson.current_source_dir() / 'ui', '@INPUT@'])
 ui_resources = gnome.compile_resources('winq4-resources', files('winq4.gresource.xml'),
-  c_name: 'winq4_ui', source_dir: [meson.current_build_dir(), meson.current_source_dir()], dependencies: ui_templates)
+  c_name: 'winq4_ui', source_dir: meson.current_source_dir())
 
 ui_library = static_library('winq4-ui', files('application.vala', 'ui/window.vala',
-  'ui/option-row.vala', 'ui/review-page.vala'), ui_resources,
+  'ui/review-page.vala'), ui_resources,
   dependencies: [core_dependency] + ui_dependencies, vala_args: ['--pkg=posix'],
   vala_header: 'winq4-ui.h', vala_vapi: 'winq4-ui.vapi', install: false)
 ui_dependency = declare_dependency(link_whole: ui_library,

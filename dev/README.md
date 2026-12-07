@@ -1,12 +1,12 @@
 # Development
 
-WinQ4 uses Vala, GTK 4, libadwaita, GLib/GIO and Meson. Blueprint files define the interface beside the Vala files that control it. The minimum native libraries are GLib 2.84, GTK 4.18, libadwaita 1.7 and JSON-GLib 1.8.
+WinQ4 uses Vala, GTK 3, GLib/GIO, and Meson. GtkBuilder files define the interface beside the Vala files that control it. The minimum native libraries are GLib 2.84, GTK 3.24, and JSON-GLib 1.8. Q4OS's GTK theme styles the controls, and the window manager draws the frame and title bar.
 
 File paths refer to the source checkout, and build commands run from the project root.
 
 ## Tools and building
 
-`mise.toml` pins Meson, Ninja and the GitHub CLI used for release publication. Python stays with Debian because Blueprint and the desktop checks need its GNOME bindings. Vala, Blueprint, the C compiler and Debian packaging tools also come from the distribution.
+`mise.toml` pins Meson, Ninja, and the GitHub CLI used for release publication. Python stays with Debian because the desktop checks need its GNOME bindings. Vala, the C compiler, and Debian packaging tools also come from the distribution.
 
 The Debian 13 build environment uses the following versions. These are the tested baseline; the requirements in `meson.build` and `debian/control` determine which later versions are compatible.
 
@@ -16,7 +16,6 @@ The Debian 13 build environment uses the following versions. These are the teste
 | Ninja | 1.12.1 | Mise |
 | GitHub CLI | 2.102.0 | Mise |
 | Vala | 0.56.18 | Debian |
-| Blueprint | 0.16.0 | Debian |
 | Python | 3.13.5 | Debian |
 | GCC | 14.2.0 | Debian |
 | pkgconf | 1.8.1 | Debian |
@@ -26,8 +25,8 @@ The Debian 13 build environment uses the following versions. These are the teste
 Install the native dependencies on Debian 13 or a newer compatible system, then run the project tasks:
 
 ```sh
-sudo apt install valac build-essential pkg-config blueprint-compiler \
-  libgtk-4-dev libadwaita-1-dev libjson-glib-dev gettext \
+sudo apt install valac build-essential pkg-config \
+  libgtk-3-dev libjson-glib-dev gettext shared-mime-info \
   debhelper desktop-file-utils appstream dbus-x11 xvfb xauth \
   python3 python3-gi python3-venv pipx
 mise trust
@@ -47,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.1.1-1_amd64.deb
+sudo apt install ../winq4_0.2.0-1_amd64.deb
 winq4
 ```
 
@@ -115,7 +114,7 @@ The container account matches the host UID and GID so file ownership and session
 | --- | --- |
 | `src/core/` | Options, detection, dependency planning and sequential execution, without GTK |
 | `src/core/operations/` | GSettings, account files, package managers and verified upstream installations |
-| `src/ui/` | Native windows and rows, with `.vala` behaviour beside `.blp` layout |
+| `src/ui/` | Setup wizard, with `.vala` behaviour beside `.ui` layout |
 | `src/privileged/` | Fixed system operations and the administrator helper entry point |
 | `data/` | Catalogue, download records, configuration payloads and desktop integration |
 | `debian/` | Debian package metadata and build rules |
@@ -139,4 +138,4 @@ Recovery options require a compatible existing Btrfs layout. Disk partitioning a
 
 ## Licensing
 
-The application uses the BSD Zero Clause licence in `LICENSE`. The Material Select All icon retains its Apache 2.0 notice, and bundled grub-btrfs source retains its GPL 3 licence and upstream notices. `debian/copyright` records included third-party material, and [data/README.md](../data/README.md) records its sources. Applications and themes downloaded when applying options retain their own licences.
+The application uses the BSD Zero Clause licence in `LICENSE`. Bundled grub-btrfs source retains its GPL 3 licence and upstream notices. `debian/copyright` records included third-party material, and [data/README.md](../data/README.md) records its sources. Applications and themes downloaded when applying options retain their own licences.

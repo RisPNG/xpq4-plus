@@ -10,11 +10,6 @@ License: 0BSD
  .
  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Files: data/icons/hicolor/scalable/actions/select-all-symbolic.svg
-Copyright: Google LLC
-License: Apache-2.0
- On Debian systems, the complete text of the Apache licence is available in /usr/share/common-licenses/Apache-2.0.
-
 Files: data/recovery/grub-btrfs/41_snapshots-btrfs data/recovery/grub-btrfs/grub-btrfsd data/recovery/grub-btrfs/config data/recovery/grub-btrfs/grub-btrfs.LICENSE
 Copyright: Antynea and grub-btrfs contributors
            2023 Pascal Jaeger

@@ -1,3 +1,9 @@
+winq4 (0.2.0-1) unstable; urgency=medium
+
+  * Use a setup wizard with native Q4OS theme integration.
+
+ -- Ris Peng <hello@rispeng.com>  Mon, 07 Dec 2026 16:15:29 +0800
+
 winq4 (0.1.1-1) unstable; urgency=medium
 
   * Request administrator approval once per setup run.
