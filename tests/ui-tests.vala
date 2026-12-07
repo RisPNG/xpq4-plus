@@ -1,4 +1,7 @@
 private WinQ4.Application application;
+private const string INSTALL_FEATURE = "Will be installed on local hard drive";
+private const string INSTALL_BRANCH = "Entire feature will be installed on local hard drive";
+private const string EXCLUDE_FEATURE = "Entire feature will be unavailable";
 
 private WinQ4.Option settings_option (string id, string category, string entries,
                                        string dependencies = "[]",
@@ -81,15 +84,22 @@ private Gtk.MenuItem menu_action (Gtk.Menu menu, string label) {
     assert_not_reached ();
 }
 
-private void bulk_selection () {
+private void branch_selection () {
     try {
         var catalogue = fixture_catalogue ();
         var window = new WinQ4.Window (application, catalogue);
-        var bulk = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "bulk_button");
-        var categories = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "category_filter");
-        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
+        var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
+        var reset = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "reset_button");
         var selected = (Gtk.Label) window.get_template_child (typeof (WinQ4.Window), "selected_label");
-        bulk.clicked ();
+        window.present ();
+        tree.expand_all ();
+        assert (!tree.headers_visible);
+        assert (tree.get_columns ().length () == 1);
+        var menu = choice_actions (tree, "0");
+        assert (!menu_action (menu, INSTALL_FEATURE).sensitive);
+        var install = menu_action (menu, INSTALL_BRANCH);
+        assert (install.sensitive);
+        menu.activate_item (install, true);
         assert (((WinQ4.Option) catalogue.options.get_item (0)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (1)).action == WinQ4.PlanAction.KEEP);
         assert (((WinQ4.Option) catalogue.options.get_item (2)).action == WinQ4.PlanAction.KEEP);
@@ -97,69 +107,45 @@ private void bulk_selection () {
         assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (5)).action == WinQ4.PlanAction.APPLY);
         assert (selected.label == "4 changes selected");
-        categories.set_active_id ("browsers");
-        bulk.clicked ();
-        assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.KEEP);
-        assert (((WinQ4.Option) catalogue.options.get_item (0)).action == WinQ4.PlanAction.APPLY);
-        assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.APPLY);
-        assert (((WinQ4.Option) catalogue.options.get_item (5)).action == WinQ4.PlanAction.APPLY);
+
+        menu = choice_actions (tree, "0:1");
+        var exclude = menu_action (menu, EXCLUDE_FEATURE);
+        assert (exclude.sensitive);
+        menu.activate_item (exclude, true);
+        assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.KEEP);
+        assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
         assert (selected.label == "3 changes selected");
-        categories.set_active_id ("all");
-        filter.active = 2;
-        assert (!bulk.sensitive);
-        assert (((WinQ4.Option) catalogue.options.get_item (1)).action == WinQ4.PlanAction.KEEP);
-        assert (selected.label == "3 changes selected");
+
+        assert (reset.sensitive);
+        reset.clicked ();
+        for (uint i = 0; i < catalogue.options.get_n_items (); i++)
+            assert (((WinQ4.Option) catalogue.options.get_item (i)).action == WinQ4.PlanAction.KEEP);
+        assert (!reset.sensitive);
         window.destroy ();
     } catch (GLib.Error error) {
-        GLib.error ("UI selection test failed: %s", error.message);
+        GLib.error ("UI branch selection test failed: %s", error.message);
     }
 }
 
-private void search_and_status () {
-    try {
-        var catalogue = fixture_catalogue ();
-        var window = new WinQ4.Window (application, catalogue);
-        var search = (Gtk.SearchEntry) window.get_template_child (typeof (WinQ4.Window), "search_entry");
-        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
-        var shown = (Gtk.Label) window.get_template_child (typeof (WinQ4.Window), "shown_label");
-        var bulk = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "bulk_button");
-        assert (shown.label == "6 settings shown");
-        filter.active = 1;
-        assert (shown.label == "4 settings shown");
-        search.text = "APPEARANCE";
-        search.search_changed ();
-        assert (shown.label == "1 setting shown");
-        assert (bulk.sensitive);
-        bulk.clicked ();
-        search.text = "";
-        search.search_changed ();
-        filter.active = 3;
-        assert (shown.label == "1 setting shown");
-        assert (!bulk.sensitive);
-        assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.APPLY);
-        window.destroy ();
-    } catch (GLib.Error error) {
-        GLib.error ("UI filter test failed: %s", error.message);
-    }
-}
-
-private void keep_unavailable_choice () {
+private void omit_unavailable_choice () {
     try {
         var catalogue = fixture_catalogue ();
         var option = (WinQ4.Option) catalogue.options.get_item (2);
         option.action = WinQ4.PlanAction.APPLY;
         var window = new WinQ4.Window (application, catalogue);
-        var filter = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "status_filter");
         var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
-        filter.active = 3;
         window.present ();
-        var menu = choice_actions (tree, "0:0");
-        assert (!menu_action (menu, "Apply").sensitive);
-        assert (!menu_action (menu, "Remove").sensitive);
-        var keep = menu_action (menu, "Keep unchanged");
-        assert (keep.sensitive);
-        menu.activate_item (keep, true);
+        tree.expand_all ();
+        var menu = choice_actions (tree, "0:0:2");
+        assert (!menu_action (menu, INSTALL_FEATURE).sensitive);
+        assert (!menu_action (menu, INSTALL_BRANCH).sensitive);
+        var exclude = menu_action (menu, EXCLUDE_FEATURE);
+        assert (exclude.sensitive);
+        menu.activate_item (exclude, true);
         assert (option.action == WinQ4.PlanAction.KEEP);
+        menu = choice_actions (tree, "0:0:2");
+        assert (!menu_action (menu, EXCLUDE_FEATURE).sensitive);
+        menu.popdown ();
         window.destroy ();
     } catch (GLib.Error error) {
         GLib.error ("UI unavailable selection test failed: %s", error.message);
@@ -181,13 +167,14 @@ private void inspect_without_queuing () {
         var review = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
         var scroller = (Gtk.ScrolledWindow) window.get_template_child (typeof (WinQ4.Window), "details_scroller");
         var scroll = scroller.get_vadjustment ();
+        tree.expand_all ();
         var table = (Atk.Table) tree.get_accessible ();
-        assert (table.ref_at (1, 0).get_name () == "desktop choice actions");
-        var category_path = new Gtk.TreePath.from_string ("0");
+        assert (table.ref_at (2, 0).get_name ().contains ("desktop choice"));
+        var category_path = new Gtk.TreePath.from_string ("0:0");
         tree.collapse_row (category_path);
         tree.expand_row (category_path, false);
-        assert (table.ref_at (1, 0).get_name () == "desktop choice actions");
-        tree.set_cursor (new Gtk.TreePath.from_string ("0:3"), tree.expander_column, false);
+        assert (table.ref_at (2, 0).get_name ().contains ("desktop choice"));
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:0:3"), tree.expander_column, false);
         window.set_default_size (360, 520);
         window.present ();
         assert (details.get_text ().contains ("configuration choice"));
@@ -195,24 +182,22 @@ private void inspect_without_queuing () {
             GLib.MainContext.default ().iteration (true);
         scroll.value = scroll.upper;
         assert (scroll.value > 0);
-        tree.set_cursor (new Gtk.TreePath.from_string ("0:1"), tree.expander_column, false);
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:0:1"), tree.expander_column, false);
         assert (scroll.value == 0);
         assert (details.get_text ().contains ("matching choice"));
         assert (details.get_text ().contains ("Current"));
         assert (details.get_text ().contains ("Desired"));
         assert (!review.sensitive);
 
-        tree.set_cursor (new Gtk.TreePath.from_string ("0:0"), tree.expander_column, false);
+        tree.set_cursor (new Gtk.TreePath.from_string ("0:0:0"), tree.expander_column, false);
         assert (details.get_text ().contains ("desktop choice"));
         assert (!review.sensitive);
-        assert (table.ref_at (1, 0).get_description () == "Keep unchanged");
-        var menu = choice_actions (tree, "0:0");
-        var apply = menu_action (menu, "Apply");
+        var menu = choice_actions (tree, "0:0:0");
+        var apply = menu_action (menu, INSTALL_FEATURE);
         assert (apply.sensitive);
-        assert (!menu_action (menu, "Remove").sensitive);
+        assert (!menu_action (menu, EXCLUDE_FEATURE).sensitive);
         menu.activate_item (apply, true);
         assert (((WinQ4.Option) catalogue.options.get_item (0)).action == WinQ4.PlanAction.APPLY);
-        assert (table.ref_at (1, 0).get_description () == "Apply");
         assert (review.sensitive);
         window.destroy ();
     } catch (GLib.Error error) {
@@ -261,19 +246,37 @@ private void remove_user_flatpak_from_menu () {
         var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
         var button = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
         window.present ();
-        var menu = choice_actions (tree, "0:1");
-        assert (!menu_action (menu, "Remove").sensitive);
+        tree.expand_all ();
+        var menu = choice_actions (tree, "0:0:1");
+        assert (!menu_action (menu, EXCLUDE_FEATURE).sensitive);
         assert (!button.sensitive);
         menu.popdown ();
 
-        menu = choice_actions (tree, "0:0");
-        assert (!menu_action (menu, "Install").sensitive);
-        var remove = menu_action (menu, "Remove");
+        menu = choice_actions (tree, "0:0:0");
+        assert (!menu_action (menu, INSTALL_FEATURE).sensitive);
+        var remove = menu_action (menu, EXCLUDE_FEATURE);
         assert (remove.sensitive);
         menu.activate_item (remove, true);
         assert (warehouse.action == WinQ4.PlanAction.REMOVE);
         assert (smile.action == WinQ4.PlanAction.KEEP);
         assert (button.sensitive);
+        menu = choice_actions (tree, "0:0:0");
+        var retain = menu_action (menu, INSTALL_FEATURE);
+        assert (retain.sensitive);
+        menu.activate_item (retain, true);
+        assert (warehouse.action == WinQ4.PlanAction.KEEP);
+        assert (!button.sensitive);
+        menu = choice_actions (tree, "0:0");
+        assert (!menu_action (menu, EXCLUDE_FEATURE).sensitive);
+        menu.popdown ();
+        menu = choice_actions (tree, "0:0:0");
+        menu.activate_item (menu_action (menu, EXCLUDE_FEATURE), true);
+        menu = choice_actions (tree, "0:0");
+        menu.activate_item (menu_action (menu, INSTALL_BRANCH), true);
+        assert (warehouse.action == WinQ4.PlanAction.KEEP);
+        menu = choice_actions (tree, "0:0:0");
+        menu.activate_item (menu_action (menu, EXCLUDE_FEATURE), true);
+        assert (warehouse.action == WinQ4.PlanAction.REMOVE);
         button.clicked ();
         var pages = (Gtk.Stack) window.get_template_child (typeof (WinQ4.Window), "page_stack");
         var review = (WinQ4.ReviewPage) pages.get_child_by_name ("review");
@@ -302,10 +305,8 @@ private void global_review () {
         var catalogue = fixture_catalogue ();
         ((WinQ4.Option) catalogue.options.get_item (5)).action = WinQ4.PlanAction.APPLY;
         var window = new WinQ4.Window (application, catalogue);
-        var categories = (Gtk.ComboBoxText) window.get_template_child (typeof (WinQ4.Window), "category_filter");
         var button = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
         var pages = (Gtk.Stack) window.get_template_child (typeof (WinQ4.Window), "page_stack");
-        categories.set_active_id ("appearance");
         assert (button.sensitive);
         button.clicked ();
         assert (pages.visible_child_name == "review");
@@ -438,9 +439,6 @@ private void narrow_navigation () {
         assert (window.decorated);
         assert (window.get_titlebar () == null);
         window.set_default_size (360, 760);
-        var search = (Gtk.SearchEntry) window.get_template_child (typeof (WinQ4.Window), "search_entry");
-        search.text = "long-unbroken";
-        search.search_changed ();
         bool allocated = false;
         window.add_tick_callback (() => {
             if (window.get_allocated_width () <= 1)
@@ -503,9 +501,8 @@ int main (string[] args) {
     } catch (GLib.Error error) {
         GLib.error ("Could not register the UI test application: %s", error.message);
     }
-    GLib.Test.add_func ("/ui/bulk-selection-retains-hidden-choices", bulk_selection);
-    GLib.Test.add_func ("/ui/search-and-status-filter", search_and_status);
-    GLib.Test.add_func ("/ui/keep-unavailable-choice", keep_unavailable_choice);
+    GLib.Test.add_func ("/ui/branch-selection-and-reset", branch_selection);
+    GLib.Test.add_func ("/ui/omit-unavailable-choice", omit_unavailable_choice);
     GLib.Test.add_func ("/ui/inspect-without-queuing", inspect_without_queuing);
     GLib.Test.add_func ("/ui/remove-only-user-flatpak-from-menu", remove_user_flatpak_from_menu);
     GLib.Test.add_func ("/ui/global-review-resolves-dependencies-and-can-be-canceled", global_review);
