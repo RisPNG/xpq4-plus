@@ -125,12 +125,12 @@ namespace WinQ4 {
                 if (!option_tree.get_path_at_pos ((int) event.x, (int) event.y, out path, out column, null, null) ||
                     column != feature_column || path == null)
                     return false;
-                Gdk.Rectangle cell = action_area (path);
+                var cell = branches.action_area (path);
                 if (event.x < cell.x || event.x >= cell.x + cell.width)
                     return false;
                 return show_action_menu (path);
             });
-            branches = new FeatureBranches (option_tree, feature_column);
+            branches = new FeatureBranches (option_tree, feature_column, action_button);
             option_tree.row_activated.connect ((path) => {
                 var trigger = Gtk.get_current_event ();
                 if (trigger == null || trigger.type == Gdk.EventType.KEY_PRESS)
@@ -259,16 +259,6 @@ namespace WinQ4 {
             update_selection ();
         }
 
-        private Gdk.Rectangle action_area (Gtk.TreePath path) {
-            var cell = branches.action_area (path);
-            int width;
-            action_button.get_fixed_size (out width, null);
-            if (option_tree.get_direction () == Gtk.TextDirection.RTL)
-                cell.x += cell.width - width;
-            cell.width = width;
-            return cell;
-        }
-
         private bool show_action_menu (Gtk.TreePath path) {
             var tree_window = option_tree.get_bin_window ();
             Gtk.TreeIter iter;
@@ -327,7 +317,7 @@ namespace WinQ4 {
                 trigger = new Gdk.Event (Gdk.EventType.KEY_PRESS);
                 trigger.set_device (get_display ().get_default_seat ().get_keyboard ());
             }
-            action_menu.popup_at_rect (tree_window, action_area (path), Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, trigger);
+            action_menu.popup_at_rect (tree_window, branches.action_area (path), Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, trigger);
             if (!action_menu.get_mapped ())
                 return false;
             open_action_row = new Gtk.TreeRowReference (choices, path);

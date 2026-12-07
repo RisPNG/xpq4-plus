@@ -6,10 +6,12 @@ namespace WinQ4 {
 
         private unowned Gtk.TreeView tree;
         private unowned Gtk.TreeViewColumn column;
+        private unowned FeatureActionRenderer action_button;
 
-        public FeatureBranches (Gtk.TreeView tree, Gtk.TreeViewColumn column) {
+        public FeatureBranches (Gtk.TreeView tree, Gtk.TreeViewColumn column, FeatureActionRenderer action_button) {
             this.tree = tree;
             this.column = column;
+            this.action_button = action_button;
             tree.show_expanders = false;
             tree.enable_tree_lines = false;
             tree.level_indentation = INDENT;
@@ -24,13 +26,22 @@ namespace WinQ4 {
         }
 
         public Gdk.Rectangle action_area (Gtk.TreePath path) {
-            Gdk.Rectangle area;
-            tree.get_cell_area (path, column, out area);
-            int inset = GUTTER_WIDTH + column.spacing;
-            if (tree.get_direction () != Gtk.TextDirection.RTL)
-                area.x += inset;
-            area.width -= inset;
-            return area;
+            Gdk.Rectangle row;
+            tree.get_cell_area (path, column, out row);
+            int offset;
+            int width;
+            column.cell_get_position (action_button, out offset, out width);
+            if (tree.get_direction () == Gtk.TextDirection.RTL)
+                offset += row.width - column.get_width ();
+
+            var style = tree.get_style_context ();
+            style.save ();
+            style.add_class (Gtk.STYLE_CLASS_CELL);
+            if (tree.get_selection ().path_is_selected (path))
+                style.set_state (style.get_state () | Gtk.StateFlags.SELECTED);
+            var cell = column.get_area ().inner_cell_area (tree, { row.x + offset, row.y, width, row.height });
+            style.restore ();
+            return cell;
         }
 
         private Gdk.Rectangle expander_area (Gtk.TreePath path) {
@@ -90,6 +101,7 @@ namespace WinQ4 {
             cr.save ();
             Gtk.cairo_transform_to_window (cr, tree, bin);
             cr.set_line_width (1.0);
+            cr.set_line_cap (Cairo.LineCap.BUTT);
             double[] dots = { 1.0, 1.0 };
             double[] solid = {};
 
@@ -104,6 +116,8 @@ namespace WinQ4 {
                     return false;
 
                 var area = expander_area (path);
+                var face = FeatureActionRenderer.face_area (action_area (path));
+                int face_edge = direction > 0 ? face.x : face.x + face.width;
                 double x = area.x + area.width / 2.0;
                 double y = area.y + area.height / 2.0;
                 int step = direction * INDENT;
@@ -116,8 +130,6 @@ namespace WinQ4 {
                     var following = iter;
                     cr.move_to (x - step, row.y);
                     cr.line_to (x - step, model.iter_next (ref following) ? row.y + row.height : y);
-                    cr.move_to (x - step - 0.5, y);
-                    cr.line_to (x + direction * (GUTTER_WIDTH / 2) - 0.5, y);
 
                     var ancestor = path.copy ();
                     ancestor.up ();
@@ -136,6 +148,10 @@ namespace WinQ4 {
                     cr.move_to (x, y);
                     cr.line_to (x, row.y + row.height);
                 }
+                cr.stroke ();
+                cr.set_dash (dots, 0);
+                cr.move_to (face_edge, y);
+                cr.line_to (path.get_depth () > 1 ? x - step - direction * 0.5 : x + direction * area.width / 2.0, y);
                 cr.stroke ();
 
                 if (model.iter_has_child (iter)) {

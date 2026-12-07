@@ -51,6 +51,7 @@ namespace WinQ4 {
         private const int WIDTH = 32;
         private const int HEIGHT = 16;
         private const int ARROW_WIDTH = 9;
+        private const double PRESSED_SHADE = 0.82;
         private Gtk.Button button = new Gtk.Button ();
         public FeatureGlyph glyph { private get; set; }
         public bool pending { private get; set; }
@@ -60,43 +61,46 @@ namespace WinQ4 {
             set_fixed_size (WIDTH, HEIGHT);
         }
 
+        internal static Gdk.Rectangle face_area (Gdk.Rectangle cell) {
+            return { cell.x + 1, cell.y + (cell.height - HEIGHT) / 2, WIDTH - 2, HEIGHT };
+        }
+
         public override void render (Cairo.Context cr, Gtk.Widget widget, Gdk.Rectangle background_area,
                                      Gdk.Rectangle cell_area, Gtk.CellRendererState flags) {
             bool rtl = widget.get_direction () == Gtk.TextDirection.RTL;
             bool open = menu_open && sensitive;
-            int left = cell_area.x + 1;
-            int top = cell_area.y + (cell_area.height - HEIGHT) / 2;
-            int width = WIDTH - 2;
-            int divider = rtl ? left + ARROW_WIDTH : left + width - ARROW_WIDTH - 1;
-            int arrow = rtl ? left + 2 : divider + 2;
-            int glyph_left = rtl ? divider + 1 : left + 1;
+            var frame = face_area (cell_area);
+            int left = frame.x;
+            int top = frame.y;
+            int width = frame.width;
+            int arrow = left + (rtl ? 2 : width - ARROW_WIDTH + 1);
+            int glyph_left = left + (rtl ? ARROW_WIDTH + 1 : 1);
             var style = button.get_style_context ();
-            var state = !sensitive ? Gtk.StateFlags.INSENSITIVE : open ? Gtk.StateFlags.ACTIVE : Gtk.StateFlags.NORMAL;
+            var state = sensitive ? Gtk.StateFlags.NORMAL : Gtk.StateFlags.INSENSITIVE;
             var ink = style.get_color (state);
             Gdk.RGBA face;
-            Gdk.RGBA selection_ink = {};
-            if (open && style.lookup_color ("theme_selected_fg_color", out selection_ink))
-                ink = selection_ink;
+            if (!style.lookup_color ("theme_bg_color", out face) && !style.lookup_color ("theme_base_color", out face)) {
+                var window_style = widget.get_toplevel ().get_style_context ();
+                Value background = window_style.get_property ("background-color", window_style.get_state ());
+                face = *(Gdk.RGBA*) background.get_boxed ();
+            }
+            if (open) {
+                face.red *= PRESSED_SHADE;
+                face.green *= PRESSED_SHADE;
+                face.blue *= PRESSED_SHADE;
+            }
+            face.alpha = 1;
 
             cr.save ();
-            if (style.lookup_color (open ? "theme_selected_bg_color" : "theme_bg_color", out face)) {
-                Gdk.cairo_set_source_rgba (cr, face);
-                cr.rectangle (left, top, width, HEIGHT);
-                cr.fill ();
-            } else {
-                style.save ();
-                style.set_state (state);
-                style.render_background (cr, left, top, width, HEIGHT);
-                style.restore ();
-            }
+            Gdk.cairo_set_source_rgba (cr, face);
+            cr.rectangle (left, top, width, HEIGHT);
+            cr.fill ();
 
             Gdk.RGBA edge = ink;
             edge.alpha *= 0.55;
             Gdk.cairo_set_source_rgba (cr, edge);
             cr.set_line_width (1);
             cr.rectangle (left + 0.5, top + 0.5, width - 1, HEIGHT - 1);
-            cr.move_to (divider + 0.5, top + 1);
-            cr.line_to (divider + 0.5, top + HEIGHT - 1);
             cr.stroke ();
             Gdk.RGBA highlight = {};
             if (!open && sensitive && style.lookup_color ("theme_base_color", out highlight)) {
