@@ -71,14 +71,13 @@ namespace WinQ4 {
                     break;
                 case "starship": case "mise": case "easyvenv": case "fetch":
                     program = upstream;
-                    installed_path = Path.build_filename (home, ".local", "bin", upstream);
                     break;
                 default:
                     return new Assessment (OptionState.UNAVAILABLE, "This upstream installer is not supported.");
             }
             bool executable_install = program != null || upstream == "qview";
             bool installed = (installed_path != null && FileUtils.test (installed_path, executable_install ? FileTest.IS_EXECUTABLE : FileTest.EXISTS)) ||
-                (program != null && Environment.find_program_in_path (program) != null);
+                (program != null && account_program_available (program));
             if (upstream == "modernz")
                 installed = installed && FileUtils.test (Path.build_filename (config, "mpv", "fonts", "modernz-icons.ttf"), FileTest.EXISTS);
             if (installed)

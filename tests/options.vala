@@ -270,6 +270,51 @@ int main (string[] arguments) {
         }
     });
 
+    Test.add_func ("/options/mise-selections-verify-account-install", () => {
+        var original_path = Environment.get_variable ("PATH");
+        try {
+            Environment.set_variable ("PATH", workspace + "/path-without-mise", true);
+            var selections = catalogue_option ("development-mise");
+            inspect_option (selections);
+            assert (selections.blocked_by_dependencies);
+
+            var bin = workspace + "/.local/bin";
+            DirUtils.create_with_parents (bin, 0700);
+            var executable = bin + "/mise";
+            FileUtils.set_contents (executable, "#!/bin/sh\nexit 0\n");
+            assert (Posix.chmod (executable, 0644) == 0);
+            inspect_option (selections);
+            assert (selections.blocked_by_dependencies);
+
+            assert (Posix.chmod (executable, 0755) == 0);
+            assert (Environment.find_program_in_path ("mise") == null);
+            var installation = catalogue_option ("development-mise-install");
+            inspect_option (installation);
+            assert (installation.state == OptionState.MATCHING);
+            inspect_option (selections);
+            assert (selections.state == OptionState.DIFFERENT);
+            assert (!selections.blocked_by_dependencies);
+
+            var config = workspace + "/config/mise";
+            DirUtils.create_with_parents (config, 0700);
+            FileUtils.set_contents (config + "/config.toml", "[tools]\nruby=\"3.3\"\n");
+            apply_option (selections);
+            assert (selections.state == OptionState.MATCHING);
+            var settings = new KeyFile ();
+            settings.load_from_file (config + "/config.toml", KeyFileFlags.NONE);
+            assert_cmpstr (settings.get_value ("tools", "python"), CompareOperator.EQ, "\"3.11\"");
+            assert_cmpstr (settings.get_value ("tools", "ruby"), CompareOperator.EQ, "\"3.3\"");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            if (original_path == null)
+                Environment.unset_variable ("PATH");
+            else
+                Environment.set_variable ("PATH", original_path, true);
+        }
+    });
+
     Test.add_func ("/options/default-applications-cover-installed-mime-types", () => {
         try {
             var directory = workspace + "/data/mime/packages";

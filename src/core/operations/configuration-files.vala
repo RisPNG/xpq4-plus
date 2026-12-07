@@ -588,7 +588,7 @@ namespace WinQ4 {
             }
             if (specification.has_member ("required_programs")) {
                 foreach (var node in specification.get_array_member ("required_programs").get_elements ()) {
-                    if (Environment.find_program_in_path (node.get_string ()) == null)
+                    if (!account_program_available (node.get_string ()))
                         return new Assessment (OptionState.UNAVAILABLE, "Install %s before applying this setup.".printf (node.get_string ()), "", true);
                 }
             }

@@ -46,6 +46,11 @@ namespace WinQ4 {
             throw new IOError.NOT_SUPPORTED ("This option cannot be removed.");
         }
 
+        protected static bool account_program_available (string program) {
+            return Environment.find_program_in_path (program) != null ||
+                Environment.find_program_in_path (Path.build_filename (Environment.get_home_dir (), ".local", "bin", program)) != null;
+        }
+
         protected async string run_administrator (string action, string id, Cancellable? cancellable) throws Error {
             if (administrator != null)
                 return yield administrator.request (action, id, cancellable);
