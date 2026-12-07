@@ -1,6 +1,6 @@
 namespace WinQ4 {
     public class PrivilegedChange : Object {
-        private const string RECOVERY_LIBEXEC = "/usr/local/libexec/winq4";
+        private const string RECOVERY_LIBEXEC = "/usr/local/libexec/winq4-recovery";
         private const string APT_SNAPSHOT_HOOK = "DPkg::Pre-Install-Pkgs { \"%s\"; };\nDPkg::Tools::Options::%s::Version \"2\";\n";
         private const string RECOVERY_START_UNIT = "[Unit]\nDescription=Initialise Timeshift scheduling\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nBefore=cron.service\n\n[Service]\nType=oneshot\nExecStart=%s\nRemainAfterExit=yes\n\n[Install]\nWantedBy=multi-user.target\n";
         private const string GRUB_SNAPSHOT_UNIT = "[Unit]\nDescription=Update GRUB Timeshift snapshot entries\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nConditionKernelCommandLine=!overlayroot=tmpfs:recurse=0\nAfter=winq4-recovery-start.service\n\n[Service]\nType=simple\nTimeoutStartSec=5min\nEnvironment=\"PATH=/usr/sbin:/usr/bin:/sbin:/bin\"\nEnvironmentFile=/etc/default/grub-btrfs/config\nExecStart=%s --syslog --timeshift-auto\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n";
@@ -304,7 +304,7 @@ namespace WinQ4 {
                         configurations.lookup ("/etc/systemd/system/winq4-recovery-start.service").strip () == RECOVERY_START_UNIT.printf (start).strip () &&
                         services_ready ({"winq4-recovery-start.service"}, {}, execute);
                     matching = matching && hook_ready && startup_ready && services_ready ({"cron.service"}, {"cron.service"}, execute);
-                    result.set_string_member ("details", recovery_script_ready (RECOVERY_LIBEXEC + "/grub-btrfsd") ||
+                    result.set_string_member ("details", FileUtils.test ("/etc/systemd/system/winq4-grub-btrfsd.service", FileTest.IS_REGULAR) ||
                         FileUtils.test ("/usr/bin/grub-btrfsd", FileTest.IS_EXECUTABLE)
                         ? "Existing grub-btrfs integration is retained. Home remains outside system restoration."
                         : "Timeshift scheduling and APT snapshots are supported. GRUB snapshot previews can be installed with the separate recovery option.");
@@ -451,6 +451,8 @@ namespace WinQ4 {
                 if (timeshift.inspect ().get_string_member ("state") != "matching")
                     throw new IOError.NOT_SUPPORTED ("Configure Timeshift recovery before enabling snapshot previews");
             }
+            if (id == "recovery-timeshift" || id == "recovery-grub-snapshots")
+                prepare_recovery_directory (File.new_for_path (RECOVERY_LIBEXEC), true);
             if (id == "desktop-xpq4-luna") {
                 if (xpq4_installed ())
                     return;
@@ -536,11 +538,19 @@ namespace WinQ4 {
                         "polkit.addRule(function(action, subject) {\n    if (subject.isInGroup(\"sudo\") && subject.local && subject.active) {\n        return polkit.Result.YES;\n    }\n});\n", 0644);
                     break;
                 case "recovery-timeshift":
+                    var packaged_hook = Path.build_filename (Config.LIBEXEC_DIR, "apt-pre-snapshot");
+                    var packaged_start = Path.build_filename (Config.LIBEXEC_DIR, "recovery-start");
+                    foreach (var script in new string[] {packaged_hook, packaged_start}) {
+                        if (!recovery_script_ready (script))
+                            throw new IOError.PERMISSION_DENIED ("Reinstall WinQ4 to restore the packaged recovery script: %s", script);
+                    }
                     string hook_script, boot_script;
-                    FileUtils.get_contents (Path.build_filename (Config.LIBEXEC_DIR, "apt-pre-snapshot"), out hook_script);
-                    FileUtils.get_contents (Path.build_filename (Config.LIBEXEC_DIR, "recovery-start"), out boot_script);
-                    var hook = install_recovery_script ("apt-pre-snapshot", hook_script);
-                    var start = install_recovery_script ("recovery-start", boot_script);
+                    FileUtils.get_contents (packaged_hook, out hook_script);
+                    FileUtils.get_contents (packaged_start, out boot_script);
+                    var hook = RECOVERY_LIBEXEC + "/apt-pre-snapshot";
+                    var start = RECOVERY_LIBEXEC + "/recovery-start";
+                    replace_configuration (hook, hook_script, 0755);
+                    replace_configuration (start, boot_script, 0755);
                     var settings = new Json.Object ();
                     if (FileUtils.test ("/etc/timeshift/timeshift.json", FileTest.EXISTS)) {
                         var parser = new Json.Parser ();
@@ -580,7 +590,8 @@ namespace WinQ4 {
                     var menu_script = resources_lookup_data ("/com/rispeng/WinQ4/recovery/grub-btrfs/41_snapshots-btrfs", ResourceLookupFlags.NONE);
                     replace_configuration ("/etc/grub.d/41_snapshots-btrfs", (string) menu_script.get_data (), 0755);
                     var monitor_script = resources_lookup_data ("/com/rispeng/WinQ4/recovery/grub-btrfs/grub-btrfsd", ResourceLookupFlags.NONE);
-                    var daemon = install_recovery_script ("grub-btrfsd", (string) monitor_script.get_data ());
+                    var daemon = RECOVERY_LIBEXEC + "/grub-btrfsd";
+                    replace_configuration (daemon, (string) monitor_script.get_data (), 0755);
                     var recovery_config = resources_lookup_data ("/com/rispeng/WinQ4/recovery/grub-btrfs/config", ResourceLookupFlags.NONE);
                     replace_configuration ("/etc/default/grub-btrfs/config", (string) recovery_config.get_data (), 0644);
                     replace_configuration ("/etc/default/grub.d/99-winq4-snapshots.cfg", "GRUB_TIMEOUT_STYLE=menu\nGRUB_TIMEOUT=5\n", 0644);
@@ -875,24 +886,30 @@ namespace WinQ4 {
             var file = File.new_for_path (path);
             if (!file.query_exists ())
                 return false;
+            try {
+                prepare_recovery_directory (file.get_parent (), false);
+            } catch (Error error) {
+                return false;
+            }
             var information = file.query_info ("standard::type,unix::uid,unix::mode", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
             return information.get_file_type () == FileType.REGULAR && information.get_attribute_uint32 ("unix::uid") == 0 &&
                 (information.get_attribute_uint32 ("unix::mode") & 07777) == 0755;
         }
 
-        private static string install_recovery_script (string name, string contents) throws Error {
-            foreach (var path in new string[] {"/usr/local", "/usr/local/libexec", RECOVERY_LIBEXEC}) {
-                var directory = File.new_for_path (path);
-                if (!directory.query_exists ())
-                    directory.make_directory ();
-                var information = directory.query_info ("standard::type,unix::uid,unix::mode", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
-                if (information.get_file_type () != FileType.DIRECTORY || information.get_attribute_uint32 ("unix::uid") != 0 ||
-                    (information.get_attribute_uint32 ("unix::mode") & 0022) != 0)
-                    throw new IOError.PERMISSION_DENIED ("Recovery scripts require a root-owned directory without group or other write access: %s", path);
+        private static void prepare_recovery_directory (File directory, bool create) throws Error {
+            var parent = directory.get_parent ();
+            if (parent != null)
+                prepare_recovery_directory (parent, create);
+
+            var path = directory.get_path ();
+            if (create && !directory.query_exists () && Posix.mkdir (path, 0755) != 0 && Posix.errno != Posix.EEXIST) {
+                int error = Posix.errno;
+                throw new IOError.FAILED ("Cannot create the recovery script directory %s: %s", path, Posix.strerror (error));
             }
-            var destination = Path.build_filename (RECOVERY_LIBEXEC, name);
-            replace_configuration (destination, contents, 0755);
-            return destination;
+            var information = directory.query_info ("standard::type,unix::uid,unix::mode", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+            if (information.get_file_type () != FileType.DIRECTORY || information.get_attribute_uint32 ("unix::uid") != 0 ||
+                (information.get_attribute_uint32 ("unix::mode") & 0022) != 0)
+                throw new IOError.PERMISSION_DENIED ("Recovery scripts require a root-owned directory without group or other write access: %s", path);
         }
 
         private static void replace_configuration (string path, string contents, uint mode) throws Error {

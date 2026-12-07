@@ -83,14 +83,14 @@ void describes_recovery_without_mutation () {
         string[] timeshift_files = {};
         foreach (var node in plan.get_array_member ("files").get_elements ())
             timeshift_files += node.get_string ();
-        assert ("/usr/local/libexec/winq4/apt-pre-snapshot" in timeshift_files);
-        assert ("/usr/local/libexec/winq4/recovery-start" in timeshift_files);
+        assert ("/usr/local/libexec/winq4-recovery/apt-pre-snapshot" in timeshift_files);
+        assert ("/usr/local/libexec/winq4-recovery/recovery-start" in timeshift_files);
         var preview = new WinQ4.PrivilegedChange ("recovery-grub-snapshots").plan ();
         assert (preview.get_array_member ("packages").get_string_element (0) == "overlayroot");
         string[] preview_files = {};
         foreach (var node in preview.get_array_member ("files").get_elements ())
             preview_files += node.get_string ();
-        assert ("/usr/local/libexec/winq4/grub-btrfsd" in preview_files);
+        assert ("/usr/local/libexec/winq4-recovery/grub-btrfsd" in preview_files);
     } catch (Error error) {
         critical ("%s", error.message);
     }
