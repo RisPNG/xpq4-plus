@@ -35,7 +35,7 @@
                   <object class="GtkBox">
                     <property name="visible">True</property>
                     <property name="spacing">16</property>
-                    <property name="border-width">14</property>
+                    <property name="border-width">11</property>
                     <child>
                       <object class="GtkBox">
                         <property name="visible">True</property>
@@ -58,6 +58,7 @@
                             <property name="visible">True</property>
                             <property name="xalign">0</property>
                             <property name="wrap">True</property>
+                            <property name="margin-start">8</property>
                             <property name="label" translatable="yes">Choose the applications and settings to set up.</property>
                           </object>
                         </child>
@@ -85,8 +86,11 @@
                 <property name="visible">True</property>
                 <property name="orientation">vertical</property>
                 <property name="vexpand">True</property>
-                <property name="spacing">8</property>
-                <property name="border-width">14</property>
+                <property name="spacing">10</property>
+                <property name="margin-start">16</property>
+                <property name="margin-end">16</property>
+                <property name="margin-top">12</property>
+                <property name="margin-bottom">12</property>
                 <child>
                   <object class="GtkLabel">
                     <property name="visible">True</property>
@@ -119,8 +123,6 @@
                             <property name="can-focus">True</property>
                             <property name="enable-search">False</property>
                             <property name="headers-visible">False</property>
-                            <property name="show-expanders">True</property>
-                            <property name="enable-tree-lines">True</property>
                           </object>
                         </child>
                       </object>
@@ -147,7 +149,7 @@
                                 <property name="wrap">True</property>
                                 <property name="wrap-mode">word-char</property>
                                 <property name="selectable">True</property>
-                                <property name="margin">10</property>
+                                <property name="margin">8</property>
                               </object>
                             </child>
                           </object>
@@ -208,6 +210,7 @@
                 </child>
                 <child>
                   <object class="GtkButton" id="review_button">
+                    <property name="width-request">68</property>
                     <property name="visible">True</property>
                     <property name="can-default">True</property>
                     <property name="label" translatable="yes">_Next</property>
@@ -217,6 +220,7 @@
                 </child>
                 <child>
                   <object class="GtkButton" id="cancel_button">
+                    <property name="width-request">68</property>
                     <property name="visible">True</property>
                     <property name="label" translatable="yes">Cancel</property>
                   </object>

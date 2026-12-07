@@ -1,5 +1,5 @@
 project('winq4', ['vala', 'c'],
-  version: '0.3.1',
+  version: '0.3.2',
   meson_version: '>= 1.0',
   license: '0BSD',
   default_options: ['warning_level=2', 'buildtype=debugoptimized'])

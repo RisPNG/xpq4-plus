@@ -17,7 +17,7 @@ ui_resources = gnome.compile_resources('winq4-resources', files('winq4.gresource
   c_name: 'winq4_ui', source_dir: meson.current_source_dir())
 
 ui_library = static_library('winq4-ui', files('application.vala', 'ui/window.vala',
-  'ui/review-page.vala'), ui_resources,
+  'ui/feature-branches.vala', 'ui/feature-actions.vala', 'ui/review-page.vala'), ui_resources,
   dependencies: [core_dependency] + ui_dependencies, vala_args: ['--pkg=posix'],
   vala_header: 'winq4-ui.h', vala_vapi: 'winq4-ui.vapi', install: false)
 ui_dependency = declare_dependency(link_whole: ui_library,

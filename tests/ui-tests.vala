@@ -72,7 +72,7 @@ private Gtk.Menu choice_actions (Gtk.TreeView tree, string row) {
     unowned GLib.List<Gtk.Menu> menus = Gtk.Menu.get_for_attach_widget (tree);
     assert (menus.length () == 1);
     var menu = menus.nth_data (0);
-    assert (menu.visible);
+    assert (menu.get_mapped ());
     return menu;
 }
 
@@ -96,10 +96,27 @@ private void branch_selection () {
         assert (!tree.headers_visible);
         assert (tree.get_columns ().length () == 1);
         var menu = choice_actions (tree, "0");
+        var column = tree.get_column (0);
+        Gtk.CellRenderer? action_renderer = null;
+        foreach (var renderer in column.get_cells ()) {
+            if (renderer.get_class ().find_property ("menu-open") != null)
+                action_renderer = renderer;
+        }
+        assert (action_renderer != null);
+        Gtk.TreeIter root;
+        assert (tree.model.get_iter_first (out root));
+        column.cell_set_cell_data (tree.model, root, true, true);
+        bool menu_open;
+        action_renderer.get ("menu-open", out menu_open);
+        assert (menu_open);
         assert (!menu_action (menu, INSTALL_FEATURE).sensitive);
         var install = menu_action (menu, INSTALL_BRANCH);
         assert (install.sensitive);
+        assert (menu.get_selected_item () == install);
         menu.activate_item (install, true);
+        column.cell_set_cell_data (tree.model, root, true, true);
+        action_renderer.get ("menu-open", out menu_open);
+        assert (!menu_open);
         assert (((WinQ4.Option) catalogue.options.get_item (0)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (1)).action == WinQ4.PlanAction.KEEP);
         assert (((WinQ4.Option) catalogue.options.get_item (2)).action == WinQ4.PlanAction.KEEP);

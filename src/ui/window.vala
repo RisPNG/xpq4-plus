@@ -1,32 +1,4 @@
 namespace WinQ4 {
-    private class FeatureActionRenderer : Gtk.CellRenderer {
-        private Gtk.Button button = new Gtk.Button ();
-        private Gtk.CellRendererPixbuf icon = new Gtk.CellRendererPixbuf ();
-        public string icon_name { set { icon.icon_name = value; } }
-        public bool pending { private get; set; }
-
-        construct {
-            set_fixed_size (32, 18);
-        }
-
-        public override void render (Cairo.Context cr, Gtk.Widget widget, Gdk.Rectangle background_area,
-                                     Gdk.Rectangle cell_area, Gtk.CellRendererState flags) {
-            bool rtl = widget.get_direction () == Gtk.TextDirection.RTL;
-            int left = cell_area.x + 1;
-            int top = cell_area.y + (cell_area.height - 18) / 2;
-            var style = button.get_style_context ();
-            style.save ();
-            style.set_state (sensitive ? Gtk.StateFlags.NORMAL : Gtk.StateFlags.INSENSITIVE);
-            style.render_background (cr, left, top, 30, 18);
-            style.render_frame (cr, left, top, 30, 18);
-            style.render_arrow (cr, Math.PI, left + (rtl ? 3 : 21), top + 5, 8);
-            style.restore ();
-            Gdk.Rectangle icon_area = { left + (rtl ? 11 : 3), top + 1, 16, 16 };
-            icon.sensitive = sensitive && pending;
-            icon.render (cr, button, icon_area, icon_area, flags & ~Gtk.CellRendererState.SELECTED);
-        }
-    }
-
     [GtkTemplate (ui = "/com/rispeng/WinQ4/ui/window.ui")]
     public class Window : Gtk.ApplicationWindow {
         [GtkChild] private unowned Gtk.Stack page_stack;
@@ -51,12 +23,14 @@ namespace WinQ4 {
         private Gtk.TreeStore choices;
         private Gtk.TreeViewColumn feature_column;
         private FeatureActionRenderer action_button;
+        private FeatureBranches branches;
         private Gtk.Menu action_menu;
+        private Gtk.TreeRowReference? open_action_row;
         private bool changing_branch;
         private Option? detailed_option;
         private string? detailed_category;
 
-        private enum Column { TITLE, CATEGORY, OPTION, ACTION_ICON, ACTION_SENSITIVE, ACTION_PENDING, STATE }
+        private enum Column { TITLE, CATEGORY, OPTION, ACTION_GLYPH, ACTION_SENSITIVE, ACTION_PENDING, ACTION_OPEN, STATE }
         private enum FeatureAction { INSTALL, INSTALL_ALL, UNAVAILABLE }
 
         [Flags]
@@ -104,28 +78,40 @@ namespace WinQ4 {
                 if (!choice_panes.position_set)
                     choice_panes.position = allocation.width * 55 / 100;
             });
-            choices = new Gtk.TreeStore (7, typeof (string), typeof (string), typeof (Option),
-                typeof (string), typeof (bool), typeof (bool), typeof (uint));
+            choices = new Gtk.TreeStore (8, typeof (string), typeof (string), typeof (Option),
+                typeof (FeatureGlyph), typeof (bool), typeof (bool), typeof (bool), typeof (uint));
             option_tree.model = choices;
             option_tree.headers_visible = false;
 
             action_button = new FeatureActionRenderer ();
             var text = new Gtk.CellRendererText ();
+            text.ypad = 0;
             feature_column = new Gtk.TreeViewColumn ();
             feature_column.title = _("Feature");
             feature_column.expand = true;
-            feature_column.spacing = 2;
+            feature_column.spacing = 0;
             feature_column.pack_start (action_button, false);
-            feature_column.add_attribute (action_button, "icon-name", Column.ACTION_ICON);
+            feature_column.add_attribute (action_button, "glyph", Column.ACTION_GLYPH);
             feature_column.add_attribute (action_button, "sensitive", Column.ACTION_SENSITIVE);
             feature_column.add_attribute (action_button, "pending", Column.ACTION_PENDING);
+            feature_column.add_attribute (action_button, "menu-open", Column.ACTION_OPEN);
             feature_column.pack_start (text, true);
             feature_column.add_attribute (text, "text", Column.TITLE);
             option_tree.append_column (feature_column);
             option_tree.expander_column = feature_column;
 
             action_menu = new Gtk.Menu ();
+            action_menu.reserve_toggle_size = false;
             action_menu.attach_to_widget (option_tree, null);
+            action_menu.hide.connect (() => {
+                var path = open_action_row?.get_path ();
+                open_action_row = null;
+                if (path == null)
+                    return;
+                Gtk.TreeIter iter;
+                if (choices.get_iter (out iter, path))
+                    choices.set (iter, Column.ACTION_OPEN, false);
+            });
             option_tree.destroy.connect (() => action_menu.destroy ());
 
             option_tree.get_selection ().changed.connect (update_details);
@@ -144,6 +130,7 @@ namespace WinQ4 {
                     return false;
                 return show_action_menu (path);
             });
+            branches = new FeatureBranches (option_tree, feature_column);
             option_tree.row_activated.connect ((path) => {
                 var trigger = Gtk.get_current_event ();
                 if (trigger == null || trigger.type == Gdk.EventType.KEY_PRESS)
@@ -273,8 +260,7 @@ namespace WinQ4 {
         }
 
         private Gdk.Rectangle action_area (Gtk.TreePath path) {
-            Gdk.Rectangle cell;
-            option_tree.get_cell_area (path, feature_column, out cell);
+            var cell = branches.action_area (path);
             int width;
             action_button.get_fixed_size (out width, null);
             if (option_tree.get_direction () == Gtk.TextDirection.RTL)
@@ -298,6 +284,8 @@ namespace WinQ4 {
             bool can_install = (state & FeatureState.CAN_INSTALL) != 0;
             bool can_exclude = (state & FeatureState.CAN_EXCLUDE) != 0;
 
+            if (open_action_row != null)
+                action_menu.popdown ();
             option_tree.grab_focus ();
             option_tree.set_cursor (path, feature_column, false);
             foreach (var child in action_menu.get_children ())
@@ -306,18 +294,13 @@ namespace WinQ4 {
             FeatureAction[] actions = { FeatureAction.INSTALL, FeatureAction.INSTALL_ALL, FeatureAction.UNAVAILABLE };
             string[] labels = { _("Will be installed on local hard drive"),
                 _("Entire feature will be installed on local hard drive"), _("Entire feature will be unavailable") };
-            string[] icons = { "drive-harddisk-symbolic", "drive-harddisk", "window-close-symbolic" };
+            FeatureGlyph[] glyphs = { FeatureGlyph.INDIVIDUAL, FeatureGlyph.ENTIRE, FeatureGlyph.UNAVAILABLE };
             Gtk.MenuItem? current_item = null;
             for (int i = 0; i < actions.length; i++) {
                 var action = actions[i];
                 if (action == FeatureAction.UNAVAILABLE)
                     action_menu.append (new Gtk.SeparatorMenuItem ());
-                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
-                row.pack_start (new Gtk.Image.from_icon_name (icons[i], Gtk.IconSize.MENU), false, false);
-                row.pack_start (new Gtk.Label (labels[i]), false, false);
-                var item = new Gtk.MenuItem ();
-                item.add (row);
-                item.get_accessible ().set_name (labels[i]);
+                var item = new FeatureMenuItem (labels[i], glyphs[i]);
                 item.sensitive = action == FeatureAction.UNAVAILABLE ? can_exclude :
                     can_install && (action == FeatureAction.INSTALL_ALL || option != null);
                 if (option != null && action == FeatureAction.UNAVAILABLE && !can_exclude) {
@@ -337,14 +320,19 @@ namespace WinQ4 {
                 });
                 action_menu.append (item);
             }
-            action_menu.show_all ();
+            foreach (var item in action_menu.get_children ())
+                item.show_all ();
             var trigger = Gtk.get_current_event ();
             if (trigger == null) {
                 trigger = new Gdk.Event (Gdk.EventType.KEY_PRESS);
                 trigger.set_device (get_display ().get_default_seat ().get_keyboard ());
             }
             action_menu.popup_at_rect (tree_window, action_area (path), Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, trigger);
-            if (trigger.type == Gdk.EventType.KEY_PRESS && current_item != null)
+            if (!action_menu.get_mapped ())
+                return false;
+            open_action_row = new Gtk.TreeRowReference (choices, path);
+            choices.set (iter, Column.ACTION_OPEN, true);
+            if (current_item != null)
                 action_menu.select_item (current_item);
             return true;
         }
@@ -414,8 +402,9 @@ namespace WinQ4 {
                 else
                     state &= ~FeatureState.CAN_EXCLUDE;
             }
-            var icon = (state & FeatureState.LOCAL) != 0 ? "drive-harddisk-symbolic" : "window-close-symbolic";
-            choices.set (iter, Column.ACTION_ICON, icon, Column.ACTION_SENSITIVE, !busy,
+            var glyph = (state & FeatureState.LOCAL) == 0 ? FeatureGlyph.UNAVAILABLE :
+                option == null ? FeatureGlyph.ENTIRE : FeatureGlyph.INDIVIDUAL;
+            choices.set (iter, Column.ACTION_GLYPH, glyph, Column.ACTION_SENSITIVE, !busy,
                 Column.ACTION_PENDING, (state & FeatureState.QUEUED) != 0, Column.STATE, (uint) state);
             return state;
         }
@@ -463,6 +452,8 @@ namespace WinQ4 {
         private void update_selection () {
             if (changing_branch)
                 return;
+            if (busy && open_action_row != null)
+                action_menu.popdown ();
             Gtk.TreeIter root;
             if (choices.get_iter_first (out root))
                 update_feature_row (root);
