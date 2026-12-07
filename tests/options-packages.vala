@@ -1,12 +1,13 @@
 using WinQ4;
 
-private Json.Object packages_specification (string[] names, bool available_only = false) {
+private Json.Object packages_specification (string[] names, bool available_only = false, bool removable = false) {
     var specification = new Json.Object ();
     var packages = new Json.Array ();
     foreach (var name in names)
         packages.add_string_element (name);
     specification.set_array_member ("packages", packages);
     specification.set_boolean_member ("available_only", available_only);
+    specification.set_boolean_member ("removable", removable);
     return specification;
 }
 
@@ -24,6 +25,75 @@ int main (string[] arguments) {
             assert_cmpstr (selection.state, CompareOperator.EQ, "matching");
             assert_cmpuint (selection.supported.length, CompareOperator.EQ, 1);
             assert_cmpuint (selection.missing.length, CompareOperator.EQ, 0);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/packages/removal-uses-only-installed-listed-packages-with-native-checks", () => {
+        try {
+            string[] preview = {};
+            var specification = packages_specification ({ "fixture-app", "fixture-plugin", "fixture-docs" }, false, true);
+            var selection = new DebianPackages (specification, (command, report, require_success) => {
+                switch (command[0]) {
+                    case "/usr/bin/dpkg-query":
+                        return "fixture-app:amd64\tinstalled\tinstall\tok\nfixture-plugin\tinstalled\tinstall\tok\n" +
+                            "fixture-docs\tconfig-files\tdeinstall\tok\nother-app\tinstalled\tinstall\tok\n";
+                    case "/usr/bin/dpkg":
+                        assert (!report && require_success);
+                        preview = command;
+                        return "";
+                    default:
+                        assert_cmpstr (command[2], CompareOperator.EQ, "/usr/bin/apt-cache");
+                        return "fixture-docs:\n  Installed: (none)\n  Candidate: 1.0\n";
+                }
+            });
+            assert_cmpstr (selection.removal_state, CompareOperator.EQ, "available");
+            assert_cmpstr (string.joinv (" ", preview), CompareOperator.EQ,
+                "/usr/bin/dpkg --no-act --log=/dev/null --remove -- fixture-app:amd64 fixture-plugin");
+            assert_cmpstr (string.joinv (" ", selection.remove_command), CompareOperator.EQ,
+                "/usr/bin/dpkg --remove -- fixture-app:amd64 fixture-plugin");
+            assert (selection.removal_details.contains ("fixture-app, fixture-plugin, fixture-docs"));
+            assert (selection.removal_details.contains ("configuration") && !selection.removal_details.contains ("other-app"));
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/packages/dependent-packages-block-removal", () => {
+        try {
+            var selection = new DebianPackages (packages_specification ({ "fixture-app" }, false, true),
+                (command, report, require_success) => {
+                    if (command[0] == "/usr/bin/dpkg-query")
+                        return "fixture-app\tinstalled\tinstall\tok\n";
+                    assert_cmpstr (command[0], CompareOperator.EQ, "/usr/bin/dpkg");
+                    assert ("--no-act" in command);
+                    throw new IOError.FAILED ("Other packages depend on fixture-app");
+                });
+            assert_cmpstr (selection.removal_state, CompareOperator.EQ, "blocked");
+            assert_cmpuint (selection.remove_command.length, CompareOperator.EQ, 0);
+            assert (selection.removal_details.contains ("Other packages depend"));
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/packages/held-or-absent-package-does-not-offer-removal", () => {
+        try {
+            var specification = packages_specification ({ "fixture-app" }, false, true);
+            foreach (var held in new bool[] { true, false }) {
+                var selection = new DebianPackages (specification, (command, report, require_success) => {
+                    assert (!("--remove" in command));
+                    if (command[0] == "/usr/bin/dpkg-query")
+                        return held ? "fixture-app\tinstalled\thold\tok\n" : "fixture-app\tconfig-files\tdeinstall\tok\n";
+                    return "fixture-app:\n  Installed: (none)\n  Candidate: 1.0\n";
+                });
+                assert_cmpstr (selection.removal_state, CompareOperator.EQ, held ? "blocked" : "absent");
+                assert_cmpuint (selection.remove_command.length, CompareOperator.EQ, 0);
+            }
         } catch (Error error) {
             Test.message (error.message);
             Test.fail ();

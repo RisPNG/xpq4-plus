@@ -3,7 +3,6 @@
   <gresource prefix="/com/rispeng/WinQ4">
     <file>ui/window.ui</file>
     <file>ui/review-page.ui</file>
-    <file alias="icons/scalable/apps/com.rispeng.WinQ4-symbolic.svg">../data/icons/hicolor/scalable/apps/com.rispeng.WinQ4-symbolic.svg</file>
-    <file alias="icons/scalable/apps/com.rispeng.WinQ4.svg">../data/icons/hicolor/scalable/apps/com.rispeng.WinQ4.svg</file>
+    <file alias="icons/48x48/apps/com.rispeng.WinQ4.png">../data/icons/hicolor/48x48/apps/com.rispeng.WinQ4.png</file>
   </gresource>
 </gresources>

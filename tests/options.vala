@@ -78,9 +78,9 @@ private void inspect_option (Option option) {
 
 private void apply_option (Option option) {
     var loop = new MainLoop ();
-    option.apply.begin (null, (object, result) => {
+    option.perform.begin (PlanAction.APPLY, null, (object, result) => {
         try {
-            option.apply.end (result);
+            option.perform.end (result);
         } catch (Error error) {
             Test.message (error.message);
             Test.fail ();
@@ -683,9 +683,9 @@ int main (string[] arguments) {
             assert (option.current.contains ("Close Firefox"));
             var loop = new MainLoop ();
             bool rejected = false;
-            option.apply.begin (null, (object, result) => {
+            option.perform.begin (PlanAction.APPLY, null, (object, result) => {
                 try {
-                    option.apply.end (result);
+                    option.perform.end (result);
                     Test.fail ();
                 } catch (Error error) {
                     rejected = true;
@@ -931,11 +931,11 @@ int main (string[] arguments) {
             FileUtils.set_contents (path, "keep-open=no\n");
             Posix.chmod (path, 0400);
             var option = catalogue_option ("applications-mpv");
-            option.selected = true;
+            option.action = PlanAction.APPLY;
             inspect_option (option);
             assert (option.state == OptionState.UNAVAILABLE);
             assert (option.current.contains ("read-only"));
-            assert (option.selected);
+            assert (option.action == PlanAction.APPLY);
             Posix.chmod (path, 0600);
         } catch (Error error) {
             Test.message (error.message);

@@ -1,6 +1,7 @@
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import pty
@@ -254,10 +255,33 @@ class HelperScriptTest(unittest.TestCase):
         helper = os.environ["WINQ4_TEST_HELPER"]
         for arguments in [["apps-copyq"], ["--inspect", "apps-copyq", "--apply"],
                           ["--apply", "apps-copyq; touch /tmp/should-not-exist"], ["--shell", "apps-copyq"],
+                          ["--remove", "apps-copyq"], ["--apply", "remove:apps-copyq"],
                           ["--apply", "--session"], ["--apply", "--session", "apps-copyq", "apps-copyq"],
                           ["--apply", "--session", "apps-copyq", "desktop-shortcut-copyq"]]:
             result = subprocess.run([helper, *arguments], input="", capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
+
+    @unittest.skipUnless(os.environ.get("WINQ4_TEST_HELPER") and os.geteuid() == 0,
+                         "Requires a compiled helper in an isolated privileged environment")
+    def test_helper_rejects_direction_and_option_outside_approval(self):
+        helper = os.environ["WINQ4_TEST_HELPER"]
+        for approval, request in [("apps-copyq", "remove apps-copyq"),
+                                  ("remove:apps-copyq", "apply apps-copyq"),
+                                  ("remove:apps-copyq", "remove apps-mpv")]:
+            with self.subTest(approval=approval, request=request):
+                result = subprocess.run([helper, "--apply", "--session", approval], input=request + "\n",
+                                        capture_output=True, text=True, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                authorized, reply = [json.loads(line) for line in result.stdout.splitlines()]
+                self.assertTrue(authorized["ok"])
+                self.assertFalse(reply["ok"])
+                self.assertIn("not approved", reply["error"])
+        result = subprocess.run([helper, "--apply", "--session", "remove:system-zram"], input="",
+                                capture_output=True, text=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        reply = json.loads(result.stdout)
+        self.assertFalse(reply["ok"])
+        self.assertIn("Removal is unavailable", reply["error"])
 
     def test_history_keeps_newest_duplicate_with_timestamp(self):
         self.assertEqual(history.deduplicate(b"#1\necho a\n#2\necho b\n#3\necho a\n"),

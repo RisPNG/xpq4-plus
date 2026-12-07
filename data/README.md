@@ -12,7 +12,7 @@ The account file association choices update both the desktop's native preference
 
 ## Software and system
 
-Flatpak applications install from Flathub for the current account. The font choice uses the available APT packages matching the fonts-* prefix and skips Recommends and Suggests. Vivaldi and Visual Studio Code use their upstream signed APT sources. Account installations and the stored shortcut and history helpers continue to work after a temporary WinQ4 session ends.
+Flatpak applications install from Flathub for the current account. Removal is limited to per-user Flatpak apps and fixed Debian app groups explicitly marked `removable` in the catalogue. Flatpak removal keeps app data and runtimes. Debian removal uses dpkg's dependency checks for the listed packages and keeps package configuration files. The font choice uses the available APT packages matching the fonts-* prefix and skips Recommends and Suggests. Vivaldi and Visual Studio Code use their upstream signed APT sources. Account installations and the stored shortcut and history helpers continue to work after a temporary WinQ4 session ends.
 
 The Firefox and Vivaldi preferences change the managed parts of the existing profiles. Close a browser before applying its preferences when requested. Existing personal profile data and unrelated application settings are retained.
 

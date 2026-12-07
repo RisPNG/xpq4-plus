@@ -46,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.2.0-1_amd64.deb
+sudo apt install ../winq4_0.3.0-1_amd64.deb
 winq4
 ```
 

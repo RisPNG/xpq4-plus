@@ -32,6 +32,101 @@ private Catalogue fixture () throws Error {
     return catalogue;
 }
 
+private const string FIXTURE_APPLICATION = "org.example.WinQ4Fixture";
+private const string FAKE_FLATPAK = """#!/bin/sh
+set -eu
+workspace=${0%/*}
+application=org.example.WinQ4Fixture
+command=$1
+shift
+scope=both
+format=application
+references=
+keep_related=0
+for argument; do
+    case "$argument" in
+        --user) scope=user ;;
+        --system) scope=system ;;
+        --columns=ref*) format=ref ;;
+        --delete-data|--unused|--all) exit 90 ;;
+        --no-related) keep_related=1 ;;
+        app/*) references="$references $argument" ;;
+    esac
+done
+case "$command" in
+    list)
+        if [ "$scope" != system ] && [ -f "$workspace/user-app" ]; then
+            case "$format" in
+                ref) printf '%s/x86_64/stable\napp/%s/x86_64/beta\n' "$application" "$application" ;;
+                *) printf '%s\n' "$application" ;;
+            esac
+        fi
+        if [ "$scope" != user ] && [ -f "$workspace/system-app" ]; then
+            case "$format" in
+                ref) printf '%s/x86_64/stable\n' "$application" ;;
+                *) printf '%s\n' "$application" ;;
+            esac
+        fi
+        if [ "$scope" != system ] && [ "$format" = ref ]; then
+            printf '%sRelated/x86_64/stable\n' "$application"
+        fi
+        ;;
+    remotes)
+        printf 'flathub\thttps://dl.flathub.org/repo/\n'
+        ;;
+    uninstall)
+        test "$scope" = user
+        test "$keep_related" = 1
+        printf 'uninstall %s%s\n' "$scope" "$references" >> "$workspace/commands"
+        if [ ! -f "$workspace/keep-user-app" ]; then
+            rm "$workspace/user-app"
+        fi
+        ;;
+    *) exit 91 ;;
+esac
+""";
+
+private class FlatpakFixture : Object {
+    private string directory;
+    private string? original_path;
+
+    public FlatpakFixture () throws Error {
+        directory = DirUtils.make_tmp ("winq4-flatpak-test-XXXXXX");
+        original_path = Environment.get_variable ("PATH");
+        var executable = Path.build_filename (directory, "flatpak");
+        FileUtils.set_contents (executable, FAKE_FLATPAK);
+        assert (Posix.chmod (executable, 0755) == 0);
+        foreach (var file in new string[] { "user-app", "system-app", "app-data" })
+            FileUtils.set_contents (Path.build_filename (directory, file), file);
+        Environment.set_variable ("PATH", directory + ":" + original_path, true);
+    }
+
+    public string path (string file) {
+        return Path.build_filename (directory, file);
+    }
+
+    ~FlatpakFixture () {
+        if (original_path == null)
+            Environment.unset_variable ("PATH");
+        else
+            Environment.set_variable ("PATH", original_path, true);
+        foreach (var file in new string[] { "flatpak", "user-app", "system-app", "app-data", "commands", "keep-user-app" })
+            FileUtils.unlink (Path.build_filename (directory, file));
+        DirUtils.remove (directory);
+    }
+}
+
+private Option flatpak_application (string dependencies = "[\"flatpak-support\"]") throws Error {
+    var parser = new Json.Parser ();
+    parser.load_from_data ("""
+        {"id":"fixture-app","title":"Install Fixture","description":"Install Fixture",
+         "category":"applications","scope":"Your account","risk":"Fixture","desired":"Installed",
+         "details":"Test fixture","requires_admin":false,"dependencies":%s,
+         "operation":{"kind":"flatpak","application":"%s","removable":true}}
+    """.printf (dependencies, FIXTURE_APPLICATION));
+    return new Option (parser.get_root ().get_object ());
+}
+
 private const string FAKE_PKEXEC = """#!/bin/sh
 set -eu
 test "${1##*/}" = winq4-helper
@@ -52,6 +147,10 @@ while IFS= read -r request; do
             ;;
         'apply apps-copyq')
             printf 'Installing CopyQ\n' >&2
+            printf '%s\n' '{"ok":true}'
+            ;;
+        'remove apps-copyq')
+            printf 'Removing CopyQ\n' >&2
             printf '%s\n' '{"ok":true}'
             ;;
         'apply system-passwordless-admin')
@@ -150,6 +249,22 @@ private async void cancel_authorization () throws Error {
     assert_cmpstr (log, CompareOperator.EQ, "approved apps-copyq system-passwordless-admin\n");
 }
 
+private async void reuse_authorization_for_remove_and_apply () throws Error {
+    var fixture = new AuthorizationFixture ();
+    var administrator = new AdministratorSession ({ "remove:apps-copyq", "system-passwordless-admin" });
+    try {
+        yield administrator.request ("remove", "apps-copyq");
+        yield administrator.request ("apply", "system-passwordless-admin");
+    } finally {
+        yield administrator.close ();
+    }
+    string log;
+    FileUtils.get_contents (fixture.log_path, out log);
+    assert_cmpstr (log, CompareOperator.EQ,
+        "approved remove:apps-copyq system-passwordless-admin\nremove apps-copyq\n" +
+        "apply system-passwordless-admin\nclosed\n");
+}
+
 private async void account_setup_without_authorization (bool stop_after_account) throws Error {
     var authorization = new AuthorizationFixture ();
     var catalogue = fixture ();
@@ -158,7 +273,7 @@ private async void account_setup_without_authorization (bool stop_after_account)
     foreach (var option in new Option[] { first, last }) {
         catalogue.options.append (option);
         yield option.detect ();
-        option.selected = true;
+        option.action = PlanAction.APPLY;
     }
     var plan = new ChangePlan (catalogue);
     assert (plan.requires_admin == stop_after_account);
@@ -166,12 +281,92 @@ private async void account_setup_without_authorization (bool stop_after_account)
     if (stop_after_account)
         session.completed.connect (() => { session.stop_requested = true; });
     yield session.execute (plan);
-    assert (first.state == OptionState.MATCHING && !first.selected);
+    assert (first.state == OptionState.MATCHING && first.action == PlanAction.KEEP);
     if (stop_after_account)
-        assert (last.state == OptionState.DIFFERENT && last.selected);
+        assert (last.state == OptionState.DIFFERENT && last.action == PlanAction.APPLY);
     else
-        assert (last.state == OptionState.MATCHING && !last.selected);
+        assert (last.state == OptionState.MATCHING && last.action == PlanAction.KEEP);
     assert (!FileUtils.test (authorization.log_path, FileTest.EXISTS));
+}
+
+private async void remove_flatpak_with_system_copy () throws Error {
+    var installation = new FlatpakFixture ();
+    var authorization = new AuthorizationFixture ();
+    var catalogue = fixture ();
+    var app = flatpak_application ();
+    catalogue.options.append (app);
+    yield app.detect ();
+    assert (app.state == OptionState.MATCHING && app.can_remove);
+
+    app.action = PlanAction.REMOVE;
+    var plan = new ChangePlan (catalogue);
+    assert_cmpuint (plan.steps.get_n_items (), CompareOperator.EQ, 1);
+    var step = (PlanStep) plan.steps.get_item (0);
+    assert (step.option == app && step.action == PlanAction.REMOVE && !step.prerequisite);
+    assert (!plan.requires_admin);
+    app.action = PlanAction.KEEP;
+
+    var session = new SetupSession ();
+    yield session.execute (plan);
+    string commands;
+    FileUtils.get_contents (installation.path ("commands"), out commands);
+    assert_cmpstr (commands, CompareOperator.EQ,
+        "uninstall user app/org.example.WinQ4Fixture/x86_64/stable app/org.example.WinQ4Fixture/x86_64/beta\n");
+    assert (!FileUtils.test (installation.path ("user-app"), FileTest.EXISTS));
+    assert (FileUtils.test (installation.path ("system-app"), FileTest.IS_REGULAR));
+    assert (FileUtils.test (installation.path ("app-data"), FileTest.IS_REGULAR));
+    assert (app.state == OptionState.MATCHING && !app.can_remove && app.action == PlanAction.KEEP);
+    assert (!FileUtils.test (authorization.log_path, FileTest.EXISTS));
+}
+
+private async void retry_flatpak_removal () throws Error {
+    var installation = new FlatpakFixture ();
+    FileUtils.set_contents (installation.path ("keep-user-app"), "");
+    var catalogue = fixture ();
+    var app = flatpak_application ();
+    catalogue.options.append (app);
+    yield app.detect ();
+    app.action = PlanAction.REMOVE;
+
+    var session = new SetupSession ();
+    try {
+        yield session.execute (new ChangePlan (catalogue));
+        Test.fail ();
+        return;
+    } catch (IOError.FAILED error) {
+        Test.message (error.message);
+    }
+    assert (app.can_remove && app.action == PlanAction.REMOVE);
+    var retry = new ChangePlan (catalogue);
+    assert (((PlanStep) retry.steps.get_item (0)).action == PlanAction.REMOVE);
+    assert (FileUtils.unlink (installation.path ("keep-user-app")) == 0);
+    yield session.execute (retry);
+    assert (app.action == PlanAction.KEEP && !app.can_remove);
+}
+
+private void reject_removing_required_app () throws Error {
+    var installation = new FlatpakFixture ();
+    var catalogue = fixture ();
+    var app = flatpak_application ();
+    var file_associations = preference ("associations", "window-width", "1111", "[\"fixture-app\"]");
+    var preset = preference ("preset", "window-height", "999", "[\"associations\"]");
+    foreach (var option in new Option[] { app, file_associations, preset }) {
+        catalogue.options.append (option);
+        detect (option);
+    }
+    assert (app.state == OptionState.MATCHING && app.can_remove);
+    app.action = PlanAction.REMOVE;
+    foreach (var dependent in new Option[] { file_associations, preset }) {
+        dependent.action = PlanAction.APPLY;
+        try {
+            new ChangePlan (catalogue);
+            Test.fail ();
+        } catch (SetupError.INVALID_PLAN error) {
+            assert (error.message.contains (app.feature_name));
+        }
+        dependent.action = PlanAction.KEEP;
+    }
+    assert (!FileUtils.test (installation.path ("commands"), FileTest.EXISTS));
 }
 
 int main (string[] arguments) {
@@ -186,13 +381,14 @@ int main (string[] arguments) {
                 catalogue.options.append (option);
                 detect (option);
             }
-            parent.selected = sibling.selected = true;
+            parent.action = sibling.action = PlanAction.APPLY;
             var plan = new ChangePlan (catalogue);
-            assert_cmpuint (plan.options.get_n_items (), CompareOperator.EQ, 3);
-            assert (((Option) plan.options.get_item (0)).id == "base");
-            assert (((Option) plan.options.get_item (1)).id == "parent");
-            assert (((Option) plan.options.get_item (2)).id == "sibling");
-            assert (!prerequisite.selected);
+            assert_cmpuint (plan.steps.get_n_items (), CompareOperator.EQ, 3);
+            assert (((PlanStep) plan.steps.get_item (0)).option == prerequisite);
+            assert (((PlanStep) plan.steps.get_item (0)).prerequisite);
+            assert (((PlanStep) plan.steps.get_item (1)).option == parent);
+            assert (((PlanStep) plan.steps.get_item (2)).option == sibling);
+            assert (prerequisite.action == PlanAction.KEEP);
         } catch (Error error) { Test.message (error.message); Test.fail (); }
     });
     Test.add_func ("/plan/omits-matching-dependencies", () => {
@@ -205,10 +401,10 @@ int main (string[] arguments) {
                 catalogue.options.append (option);
                 detect (option);
             }
-            parent.selected = true;
+            parent.action = PlanAction.APPLY;
             var plan = new ChangePlan (catalogue);
-            assert_cmpuint (plan.options.get_n_items (), CompareOperator.EQ, 1);
-            assert (((Option) plan.options.get_item (0)).id == "parent");
+            assert_cmpuint (plan.steps.get_n_items (), CompareOperator.EQ, 1);
+            assert (((PlanStep) plan.steps.get_item (0)).option == parent);
         } catch (Error error) { Test.message (error.message); Test.fail (); }
     });
     Test.add_func ("/plan/rejects-cycle", () => {
@@ -217,7 +413,7 @@ int main (string[] arguments) {
             var first = preference ("first", "window-width", "1111", "[\"second\"]");
             catalogue.options.append (first);
             catalogue.options.append (preference ("second", "window-height", "999", "[\"first\"]"));
-            first.selected = true;
+            first.action = PlanAction.APPLY;
             new ChangePlan (catalogue);
             Test.fail ();
         } catch (SetupError.INVALID_PLAN error) { assert (error.message.contains ("cycle")); }
@@ -228,7 +424,7 @@ int main (string[] arguments) {
             var catalogue = fixture ();
             var option = preference ("first", "window-width", "1111", "[\"missing\"]");
             catalogue.options.append (option);
-            option.selected = true;
+            option.action = PlanAction.APPLY;
             new ChangePlan (catalogue);
             Test.fail ();
         } catch (SetupError.INVALID_PLAN error) { assert (error.message.contains ("missing")); }
@@ -243,7 +439,7 @@ int main (string[] arguments) {
             assert (rejected);
             var option = preference ("first", "window-width", "1111");
             catalogue.options.append (option);
-            option.selected = true;
+            option.action = PlanAction.APPLY;
             new ChangePlan (catalogue);
             Test.fail ();
         } catch (SetupError.INVALID_PLAN error) { assert (error.message.contains ("unavailable")); }
@@ -262,6 +458,37 @@ int main (string[] arguments) {
         var loop = new MainLoop ();
         cancel_authorization.begin ((object, result) => {
             try { cancel_authorization.end (result); }
+            catch (Error error) { Test.message (error.message); Test.fail (); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/session/reuses-authorization-for-remove-and-apply", () => {
+        var loop = new MainLoop ();
+        reuse_authorization_for_remove_and_apply.begin ((object, result) => {
+            try { reuse_authorization_for_remove_and_apply.end (result); }
+            catch (Error error) { Test.message (error.message); Test.fail (); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/plan/rejects-removing-a-direct-or-transitive-prerequisite", () => {
+        try { reject_removing_required_app (); }
+        catch (Error error) { Test.message (error.message); Test.fail (); }
+    });
+    Test.add_func ("/session/removes-only-the-reviewed-account-copy", () => {
+        var loop = new MainLoop ();
+        remove_flatpak_with_system_copy.begin ((object, result) => {
+            try { remove_flatpak_with_system_copy.end (result); }
+            catch (Error error) { Test.message (error.message); Test.fail (); }
+            loop.quit ();
+        });
+        loop.run ();
+    });
+    Test.add_func ("/session/retrying-a-failed-removal-keeps-its-direction", () => {
+        var loop = new MainLoop ();
+        retry_flatpak_removal.begin ((object, result) => {
+            try { retry_flatpak_removal.end (result); }
             catch (Error error) { Test.message (error.message); Test.fail (); }
             loop.quit ();
         });
@@ -307,7 +534,7 @@ int main (string[] arguments) {
             foreach (var option in new Option[] { first, failing, last }) {
                 catalogue.options.append (option);
                 detect (option);
-                option.selected = true;
+                option.action = PlanAction.APPLY;
             }
             var plan = new ChangePlan (catalogue);
             var session = new SetupSession ();
@@ -338,11 +565,11 @@ int main (string[] arguments) {
             assert (rejected_parallel && !session.running);
             assert_cmpuint (successes, CompareOperator.EQ, 1);
             assert_cmpuint (failures, CompareOperator.EQ, 1);
-            assert (first.state == OptionState.MATCHING && !first.selected);
-            assert (failing.selected && last.selected);
+            assert (first.state == OptionState.MATCHING && first.action == PlanAction.KEEP);
+            assert (failing.action == PlanAction.APPLY && last.action == PlanAction.APPLY);
             assert (last.state == OptionState.DIFFERENT);
             var retry = new ChangePlan (catalogue);
-            assert_cmpuint (retry.options.get_n_items (), CompareOperator.EQ, 2);
+            assert_cmpuint (retry.steps.get_n_items (), CompareOperator.EQ, 2);
         } catch (Error error) { Test.message (error.message); Test.fail (); }
         finally {
             Environment.set_variable ("PATH", original_path, true);

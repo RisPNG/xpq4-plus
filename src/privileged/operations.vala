@@ -7,6 +7,12 @@ namespace WinQ4 {
         public string id { get; private set; }
         public Json.Object definition { get; private set; }
         public Json.Object specification { get; private set; }
+        public bool supports_removal {
+            get {
+                return specification.get_string_member ("kind") == "apt" && !specification.has_member ("package_prefix") &&
+                    specification.get_boolean_member_with_default ("removable", false);
+            }
+        }
 
         public PrivilegedChange (string id) throws Error {
             var bytes = resources_lookup_data ("/com/rispeng/WinQ4/catalogue.json", ResourceLookupFlags.NONE);
@@ -204,6 +210,8 @@ namespace WinQ4 {
                 result.set_string_member ("state", selection.state);
                 result.set_string_member ("current", selection.current);
                 result.set_string_member ("details", selection.details);
+                result.set_string_member ("removal_state", selection.removal_state);
+                result.set_string_member ("removal_details", selection.removal_details);
                 return result;
             }
             bool matching = false;
@@ -373,9 +381,11 @@ namespace WinQ4 {
             return result;
         }
 
-        public void apply () throws Error {
+        public void apply (bool removing = false) throws Error {
             if (Posix.geteuid () != 0)
                 throw new IOError.PERMISSION_DENIED ("Administrator authorisation is required");
+            if (removing && !supports_removal)
+                throw new IOError.NOT_SUPPORTED ("Removal is unavailable for this option.");
             if (!is_debian ())
                 throw new IOError.NOT_SUPPORTED ("This operation requires Debian or a Debian-based distribution");
             if (!FileUtils.test ("/run/systemd/system", FileTest.IS_DIR))
@@ -386,6 +396,15 @@ namespace WinQ4 {
                 throw new IOError.NOT_SUPPORTED ("Boot the installed system before applying administrator operations");
             if (specification.get_string_member ("kind") == "apt") {
                 var selection = new DebianPackages (specification, execute);
+                if (removing) {
+                    if (selection.removal_state == "blocked")
+                        throw new IOError.NOT_SUPPORTED ("%s", selection.removal_details);
+                    stdout.printf ("%s\n", selection.removal_details);
+                    stdout.flush ();
+                    if (selection.removal_state == "available")
+                        execute (selection.remove_command, true, true);
+                    return;
+                }
                 if (selection.state == "unavailable")
                     throw new IOError.NOT_SUPPORTED ("%s\n%s", selection.current, selection.details);
                 if (selection.state != "matching") {

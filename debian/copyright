@@ -15,3 +15,8 @@ Copyright: Antynea and grub-btrfs contributors
            2023 Pascal Jaeger
 License: GPL-3
  The original source and copyright notices from grub-btrfs v4.14 are retained in these files. The complete GNU General Public License version 3 is supplied in data/recovery/grub-btrfs/grub-btrfs.LICENSE. On Debian systems it is also available at /usr/share/common-licenses/GPL-3.
+
+Files: data/icons/hicolor/48x48/apps/com.rispeng.WinQ4.png
+Copyright: Microsoft Corporation
+License: Windows-XP-icon
+ This icon was supplied as a Windows XP resource. The original terms apply to this file.

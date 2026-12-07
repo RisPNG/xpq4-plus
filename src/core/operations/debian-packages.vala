@@ -7,12 +7,16 @@ namespace WinQ4 {
         public string[] omitted { get; private set; }
         public string[] missing { get; private set; }
         public string[] install_command { get; private set; }
+        public string[] remove_command { get; private set; }
+        public string removal_state { get; private set; default = "blocked"; }
+        public string removal_details { get; private set; default = ""; }
         public uint installed_count { get; private set; }
         public string state { get; private set; }
         public string current { get; private set; }
         public string details { get; private set; }
 
         public DebianPackages (Json.Object specification, DebianPackageQuery query) throws Error {
+            remove_command = {};
             string[] apt_install = { "/usr/bin/apt-get", "--yes", "--no-remove", "-o", "Dpkg::Options::=--force-confold" };
             if (specification.has_member ("no_recommends") && specification.get_boolean_member ("no_recommends"))
                 apt_install += "--no-install-recommends";
@@ -63,22 +67,62 @@ namespace WinQ4 {
             string[] supported_names = {};
             string[] omitted_names = {};
             string[] missing_names = {};
-            string[] command = { "/usr/bin/dpkg-query", "--show", "--showformat=${binary:Package}\t${db:Status-Status}\n" };
+            bool removable = specification.get_boolean_member_with_default ("removable", false);
+            string[] command = { "/usr/bin/dpkg-query", "--show",
+                "--showformat=${binary:Package}\t${db:Status-Status}\t${db:Status-Want}\t${db:Status-Eflag}\n" };
             foreach (var node in specification.get_array_member ("packages").get_elements ()) {
                 var name = node.get_string ();
                 if (!Regex.match_simple ("^[a-z0-9][a-z0-9+.-]*$", name))
                     throw new IOError.INVALID_DATA ("Invalid Debian package name in the catalogue: %s", name);
                 requested_names += name;
-                command += name;
+                if (!removable)
+                    command += name;
             }
             var installed = new HashTable<string, bool> (str_hash, str_equal);
+            string[] removable_packages = {};
             if (requested_names.length > 0) {
-                foreach (var line in query (command, false, false).split ("\n")) {
+                foreach (var line in query (command, false, removable).split ("\n")) {
                     var columns = line.split ("\t");
-                    if (columns.length != 2 || columns[1] != "installed")
+                    if (columns.length < 2)
                         continue;
                     var name = columns[0].split (":")[0];
-                    installed.insert (name, true);
+                    if (!(name in requested_names))
+                        continue;
+                    if (columns[1] == "installed")
+                        installed.insert (name, true);
+                    if (!removable || columns[1] == "not-installed" || columns[1] == "config-files")
+                        continue;
+                    if (columns.length != 4 || columns[1] != "installed" || columns[2] == "hold" || columns[3] != "ok") {
+                        removal_details = "A package is held or not fully installed: %s".printf (columns[0]);
+                        continue;
+                    }
+                    if (!Regex.match_simple ("^[a-z0-9][a-z0-9+.-]*(:[a-z0-9][a-z0-9-]*)?$", columns[0])) {
+                        removal_details = "Debian did not report a valid package name for removal.";
+                        continue;
+                    }
+                    removable_packages += columns[0];
+                }
+            }
+            if (removable && removal_details == "") {
+                if (removable_packages.length == 0) {
+                    removal_state = "absent";
+                    removal_details = "The listed Debian packages are already absent.";
+                } else {
+                    string[] simulate = { "/usr/bin/dpkg", "--no-act", "--log=/dev/null", "--remove", "--" };
+                    string[] remove = { "/usr/bin/dpkg", "--remove", "--" };
+                    foreach (var name in removable_packages) {
+                        simulate += name;
+                        remove += name;
+                    }
+                    try {
+                        query (simulate, false, true);
+                        remove_command = remove;
+                        removal_state = "available";
+                        removal_details = "Remove any installed packages in this Debian group: %s. Keep their configuration files.".printf (
+                            string.joinv (", ", requested_names));
+                    } catch (Error error) {
+                        removal_details = "Debian's dependency check blocked this removal. %s".printf (error.message);
+                    }
                 }
             }
             string[] candidates_needed = {};

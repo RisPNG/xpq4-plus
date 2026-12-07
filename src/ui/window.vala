@@ -25,6 +25,8 @@ namespace WinQ4 {
         private Cancellable? detection_cancellable;
         private GLib.Settings preferences;
         private Gtk.TreeStore choices;
+        private Gtk.TreeViewColumn action_column;
+        private Gtk.Menu action_menu;
         private List<Option> visible_options;
         private GenericSet<string> collapsed_categories = new GenericSet<string> (str_hash, str_equal);
         private bool rebuilding_choices;
@@ -32,7 +34,7 @@ namespace WinQ4 {
         private Option? detailed_option;
         private string? detailed_category;
 
-        private enum Column { TITLE, CATEGORY, OPTION, CHECKED, CHECKABLE, IS_OPTION }
+        private enum Column { TITLE, CATEGORY, OPTION, ACTION_ICON, ACTION_SENSITIVE, IS_OPTION }
 
         private const string[] CATEGORY_IDS = {
             "all", "desktop", "appearance", "applications", "browsers",
@@ -82,13 +84,21 @@ namespace WinQ4 {
                     choice_panes.position = allocation.width * 55 / 100;
             });
             choices = new Gtk.TreeStore (6, typeof (string), typeof (string), typeof (Option),
-                typeof (bool), typeof (bool), typeof (bool));
+                typeof (string), typeof (bool), typeof (bool));
             option_tree.model = choices;
 
-            var toggle = new Gtk.CellRendererToggle ();
-            var selection_column = new Gtk.TreeViewColumn.with_attributes (_("Apply"), toggle,
-                "visible", Column.IS_OPTION, "active", Column.CHECKED, "activatable", Column.CHECKABLE);
-            option_tree.append_column (selection_column);
+            var action_icon = new Gtk.CellRendererPixbuf ();
+            var action_arrow = new Gtk.CellRendererPixbuf ();
+            action_arrow.icon_name = "pan-down-symbolic";
+            action_column = new Gtk.TreeViewColumn.with_attributes (_("Action"), action_icon,
+                "visible", Column.IS_OPTION, "icon-name", Column.ACTION_ICON, "sensitive", Column.ACTION_SENSITIVE);
+            action_column.pack_end (action_arrow, false);
+            action_column.add_attribute (action_arrow, "visible", Column.IS_OPTION);
+            action_column.add_attribute (action_arrow, "sensitive", Column.ACTION_SENSITIVE);
+            option_tree.append_column (action_column);
+            action_menu = new Gtk.Menu ();
+            action_menu.attach_to_widget (option_tree, null);
+            option_tree.destroy.connect (() => action_menu.destroy ());
 
             var text = new Gtk.CellRendererText ();
             var title_column = new Gtk.TreeViewColumn.with_attributes (_("Change"), text, "text", Column.TITLE);
@@ -109,33 +119,29 @@ namespace WinQ4 {
                 string category;
                 choices.get (iter, Column.CATEGORY, out category);
                 collapsed_categories.remove (category);
-                name_choice_toggles ();
+                name_choice_actions ();
             });
-            toggle.toggled.connect ((path) => {
-                Gtk.TreeIter iter;
-                if (!choices.get_iter_from_string (out iter, path))
-                    return;
-                Option? option;
-                bool checkable;
-                choices.get (iter, Column.OPTION, out option, Column.CHECKABLE, out checkable);
-                if (option != null && checkable) {
-                    option_tree.set_cursor (new Gtk.TreePath.from_string (path), title_column, false);
-                    option.selected = !option.selected;
-                }
+            option_tree.button_press_event.connect ((event) => {
+                if (event.button != 1 || event.type != Gdk.EventType.BUTTON_PRESS ||
+                    event.window != option_tree.get_bin_window ())
+                    return false;
+                Gtk.TreePath? path;
+                Gtk.TreeViewColumn? column;
+                if (!option_tree.get_path_at_pos ((int) event.x, (int) event.y, out path, out column, null, null) ||
+                    column != action_column || path == null)
+                    return false;
+                return show_action_menu (path);
+            });
+            option_tree.row_activated.connect ((path, column) => {
+                show_action_menu (path);
             });
             option_tree.key_press_event.connect ((event) => {
-                if (event.keyval != Gdk.Key.space)
+                if (event.keyval != Gdk.Key.space && event.keyval != Gdk.Key.Menu &&
+                    !(event.keyval == Gdk.Key.F10 && (event.state & Gdk.ModifierType.SHIFT_MASK) != 0))
                     return false;
-                Gtk.TreeIter iter;
-                if (!option_tree.get_selection ().get_selected (null, out iter))
-                    return false;
-                Option? option;
-                bool checkable;
-                choices.get (iter, Column.OPTION, out option, Column.CHECKABLE, out checkable);
-                if (option == null || !checkable)
-                    return false;
-                option.selected = !option.selected;
-                return true;
+                Gtk.TreePath? path;
+                option_tree.get_cursor (out path, null);
+                return path != null && show_action_menu (path);
             });
             search_entry.search_changed.connect (() => rebuild_choices ());
             category_filter.changed.connect (() => rebuild_choices ());
@@ -143,13 +149,13 @@ namespace WinQ4 {
             bulk_button.clicked.connect (() => {
                 bool select_all = false;
                 foreach (Option option in visible_options) {
-                    if ((option.state == OptionState.DIFFERENT || option.state == OptionState.PARTIAL) && !option.selected)
+                    if (option.can_apply && option.action == PlanAction.KEEP)
                         select_all = true;
                 }
                 selecting_in_bulk = true;
                 foreach (Option option in visible_options) {
-                    if (option.state == OptionState.DIFFERENT || option.state == OptionState.PARTIAL)
-                        option.selected = select_all;
+                    if (option.can_apply && option.action != PlanAction.REMOVE)
+                        option.action = select_all ? PlanAction.APPLY : PlanAction.KEEP;
                 }
                 selecting_in_bulk = false;
                 update_selection ();
@@ -168,7 +174,7 @@ namespace WinQ4 {
             cancel_button.clicked.connect (() => request_stop_and_wait ());
             for (uint i = 0; i < catalogue.options.get_n_items (); i++) {
                 var option = (Option) catalogue.options.get_item (i);
-                option.notify["selected"].connect (update_selection);
+                option.notify["action"].connect (update_selection);
                 option.notify["state"].connect (() => {
                     if (!busy)
                         rebuild_choices ();
@@ -194,7 +200,7 @@ namespace WinQ4 {
         }
 
         public async void refresh () {
-            if (busy)
+            if (busy || page_stack.visible_child_name != "preferences")
                 return;
             detecting = true;
             detection_cancellable = new Cancellable ();
@@ -257,7 +263,7 @@ namespace WinQ4 {
                     }
                     Gtk.TreeIter child;
                     choices.append (out child, parent);
-                    choices.set (child, Column.TITLE, option.title, Column.CATEGORY, category_id,
+                    choices.set (child, Column.TITLE, option.feature_name, Column.CATEGORY, category_id,
                         Column.OPTION, option, Column.IS_OPTION, true);
                     visible_options.prepend (option);
                     if (previous_option == option)
@@ -280,14 +286,70 @@ namespace WinQ4 {
                 }
             }
             rebuilding_choices = false;
-            name_choice_toggles ();
             if (focus != null || first != null)
                 option_tree.set_cursor (focus ?? first, option_tree.expander_column, false);
-            update_details ();
             update_selection ();
         }
 
-        private void name_choice_toggles () {
+        private bool show_action_menu (Gtk.TreePath path) {
+            var tree_window = option_tree.get_bin_window ();
+            Gtk.TreeIter iter;
+            if (busy || tree_window == null)
+                return false;
+            if (!choices.get_iter (out iter, path))
+                return false;
+            Option? option;
+            choices.get (iter, Column.OPTION, out option);
+            if (option == null)
+                return false;
+
+            option_tree.grab_focus ();
+            option_tree.set_cursor (path, action_column, false);
+            foreach (var child in action_menu.get_children ())
+                child.destroy ();
+            Gtk.MenuItem? current_item = null;
+            foreach (PlanAction choice in new PlanAction[] { PlanAction.KEEP, PlanAction.APPLY, PlanAction.REMOVE }) {
+                string label = action_label (option, choice);
+                var row = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+                row.pack_start (new Gtk.Image.from_icon_name (action_icon_name (choice), Gtk.IconSize.MENU), false, false);
+                row.pack_start (new Gtk.Label (label), false, false);
+                var item = new Gtk.MenuItem ();
+                item.add (row);
+                item.get_accessible ().set_name (label);
+                item.sensitive = choice == PlanAction.KEEP ||
+                    (choice == PlanAction.APPLY ? option.can_apply : option.can_remove);
+                if (choice == PlanAction.REMOVE) {
+                    string reason = option.supports_removal ? option.removal_details
+                        : _("Removal is unavailable for this change.");
+                    if (reason != "") {
+                        item.tooltip_text = reason;
+                        item.get_accessible ().set_description (reason);
+                    }
+                }
+                if (choice == option.action && item.sensitive)
+                    current_item = item;
+                item.activate.connect (() => {
+                    if (!busy && (choice == PlanAction.KEEP ||
+                        (choice == PlanAction.APPLY ? option.can_apply : option.can_remove)))
+                        option.action = choice;
+                });
+                action_menu.append (item);
+            }
+            action_menu.show_all ();
+            Gdk.Rectangle cell;
+            option_tree.get_cell_area (path, action_column, out cell);
+            var trigger = Gtk.get_current_event ();
+            if (trigger == null) {
+                trigger = new Gdk.Event (Gdk.EventType.KEY_PRESS);
+                trigger.set_device (get_display ().get_default_seat ().get_keyboard ());
+            }
+            action_menu.popup_at_rect (tree_window, cell, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, trigger);
+            if (trigger.type == Gdk.EventType.KEY_PRESS && current_item != null)
+                action_menu.select_item (current_item);
+            return true;
+        }
+
+        private void name_choice_actions () {
             var table = option_tree.get_accessible () as Atk.Table;
             Gtk.TreeIter group;
             if (table == null)
@@ -303,11 +365,31 @@ namespace WinQ4 {
                 if (!choices.iter_children (out child, group))
                     continue;
                 do {
-                    string title;
-                    choices.get (child, Column.TITLE, out title);
-                    table.ref_at (row++, 0)?.set_name (title);
+                    Option option;
+                    choices.get (child, Column.OPTION, out option);
+                    var actions = table.ref_at (row++, 0);
+                    if (actions != null) {
+                        actions.set_name (_("%s actions").printf (option.feature_name));
+                        actions.set_description (action_label (option, option.action));
+                    }
                 } while (choices.iter_next (ref child));
             } while (choices.iter_next (ref group));
+        }
+
+        private string action_label (Option option, PlanAction action) {
+            switch (action) {
+                case PlanAction.APPLY: return option.is_install ? _("Install") : _("Apply");
+                case PlanAction.REMOVE: return _("Remove");
+                default: return _("Keep unchanged");
+            }
+        }
+
+        private string action_icon_name (PlanAction action) {
+            switch (action) {
+                case PlanAction.APPLY: return "drive-harddisk-symbolic";
+                case PlanAction.REMOVE: return "window-close-symbolic";
+                default: return "media-playback-stop-symbolic";
+            }
         }
 
         private bool matches_filter (Option option, string search) {
@@ -330,12 +412,10 @@ namespace WinQ4 {
                 Option? option;
                 model.get (iter, Column.OPTION, out option);
                 if (option != null) {
-                    bool available = option.state == OptionState.DIFFERENT || option.state == OptionState.PARTIAL;
-                    choices.set (iter, Column.CHECKED, option.selected,
-                        Column.CHECKABLE, !busy && (available || option.selected));
-                    if (available) {
+                    choices.set (iter, Column.ACTION_ICON, action_icon_name (option.action), Column.ACTION_SENSITIVE, !busy);
+                    if (option.can_apply && option.action != PlanAction.REMOVE) {
                         eligible++;
-                        if (option.selected)
+                        if (option.action == PlanAction.APPLY)
                             visible_selected++;
                     }
                 }
@@ -345,17 +425,17 @@ namespace WinQ4 {
             uint unavailable = 0;
             for (uint i = 0; i < catalogue.options.get_n_items (); i++) {
                 var option = (Option) catalogue.options.get_item (i);
-                if (option.selected) {
+                if (option.action != PlanAction.KEEP) {
                     selected++;
-                    if (option.state == OptionState.UNAVAILABLE)
+                    if (option.action == PlanAction.APPLY ? !option.can_apply : !option.can_remove)
                         unavailable++;
                 }
             }
             bool all_selected = eligible > 0 && eligible == visible_selected;
             bulk_button.label = all_selected ? _("Deselect all") : _("Select all");
             bulk_button.tooltip_text = all_selected
-                ? _("Deselect all eligible settings in this view")
-                : _("Select all eligible settings in this view");
+                ? _("Clear the installs and changes selected in this view")
+                : _("Select all available installs and changes in this view");
             bulk_button.sensitive = !busy && eligible > 0;
             uint shown = visible_options.length ();
             shown_label.label = ngettext ("%u setting shown", "%u settings shown", shown).printf (shown);
@@ -365,6 +445,8 @@ namespace WinQ4 {
                 selected_label.label += _(" (%u unavailable)").printf (unavailable);
             selected_label.tooltip_text = selected_label.label;
             review_button.sensitive = !busy && selected > 0;
+            name_choice_actions ();
+            update_details ();
         }
 
         private void update_details () {
@@ -399,10 +481,15 @@ namespace WinQ4 {
                 ? _("%s (administrator approval)").printf (option.scope) : option.scope;
             string description = option.description != option.desired && option.description != ""
                 ? "\n" + option.description : "";
-            details_label.set_markup (Markup.printf_escaped ("<b>%s</b>%s\n\n%s\n\n" +
+            string desired = option.desired;
+            if (option.action == PlanAction.REMOVE)
+                desired = option.requires_admin ? _("Removed from the system.") : _("Removed from your account.");
+            string details = option.action == PlanAction.REMOVE ? option.removal_details : option.details;
+            details_label.set_markup (Markup.printf_escaped ("<b>%s</b>%s\n\n%s\n%s\n\n" +
                 "<b>%s</b>\n%s\n\n<b>%s</b>\n%s\n\n<b>%s</b>\n%s\n\n<b>%s</b>\n%s\n\n%s",
-                option.title, description, status, _("Current"), option.current, _("Desired"), option.desired,
-                _("Applies to"), scope, _("Risk"), option.risk, option.details));
+                option.feature_name, description, status, _("Selected action: %s").printf (action_label (option, option.action)),
+                _("Current"), option.current, _("Desired"), desired,
+                _("Applies to"), scope, _("Risk"), option.risk, details));
         }
 
         private string category_name (string category) {

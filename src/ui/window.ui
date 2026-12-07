@@ -39,7 +39,7 @@
                         <property name="visible">True</property>
                         <property name="xalign">0</property>
                         <property name="wrap">True</property>
-                        <property name="label" translatable="yes">Check the changes you want to apply to your Q4OS Trinity setup.</property>
+                        <property name="label" translatable="yes">Use the menu beside each change to choose an action.</property>
                       </object>
                     </child>
                   </object>

@@ -6,14 +6,30 @@ namespace WinQ4 {
         UNAVAILABLE
     }
 
+    public enum PlanAction {
+        KEEP,
+        APPLY,
+        REMOVE
+    }
+
+    public enum RemovalState {
+        BLOCKED,
+        ABSENT,
+        AVAILABLE
+    }
+
     public class Assessment : Object {
         public OptionState state { get; construct; }
         public string current { get; construct; }
         public string details { get; construct; }
         public bool dependency_blocked { get; construct; }
+        public RemovalState removal_state { get; construct; }
+        public string removal_details { get; construct; }
 
-        public Assessment (OptionState state, string current, string details = "", bool dependency_blocked = false) {
-            Object (state: state, current: current, details: details, dependency_blocked: dependency_blocked);
+        public Assessment (OptionState state, string current, string details = "", bool dependency_blocked = false,
+                           RemovalState removal_state = RemovalState.BLOCKED, string removal_details = "") {
+            Object (state: state, current: current, details: details, dependency_blocked: dependency_blocked,
+                removal_state: removal_state, removal_details: removal_details);
         }
     }
 
@@ -24,10 +40,24 @@ namespace WinQ4 {
         public signal void output (string text);
         public abstract async Assessment inspect (Cancellable? cancellable) throws Error;
         public abstract async void apply (Cancellable? cancellable) throws Error;
+        public virtual bool supports_removal { get { return false; } }
+
+        public virtual async void remove (Cancellable? cancellable) throws Error {
+            throw new IOError.NOT_SUPPORTED ("This option cannot be removed.");
+        }
 
         protected async string run_administrator (string action, string id, Cancellable? cancellable) throws Error {
             if (administrator != null)
                 return yield administrator.request (action, id, cancellable);
+            if (action == "remove") {
+                var session = new AdministratorSession ({ "remove:" + id });
+                session.output.connect ((text) => output (text));
+                try {
+                    return yield session.request (action, id, cancellable);
+                } finally {
+                    yield session.close ();
+                }
+            }
             if (Environment.find_program_in_path ("pkexec") == null)
                 throw new IOError.NOT_SUPPORTED ("polkit's pkexec command is not available.");
             string[] arguments = action == "inspect" ?
@@ -127,12 +157,21 @@ namespace WinQ4 {
         public string details { get; private set; }
         public bool requires_admin { get; private set; }
         public string[] dependencies { get; private set; }
-        public bool selected { get; set; default = false; }
+        public PlanAction action { get; set; default = PlanAction.KEEP; }
         public OptionState state { get; private set; default = OptionState.UNAVAILABLE; }
         public bool blocked_by_dependencies { get; private set; default = false; }
+        public bool is_install { get; private set; }
+        public string feature_name {
+            owned get { return is_install && title.has_prefix ("Install ") ? title.substring (8) : title; }
+        }
+        public bool supports_removal { get { return operation.supports_removal; } }
+        public bool can_remove { get { return supports_removal && removal_state == RemovalState.AVAILABLE; } }
+        public bool can_apply { get { return state == OptionState.DIFFERENT || state == OptionState.PARTIAL; } }
+        public string removal_details { get; private set; default = ""; }
         public signal void output (string text);
 
         internal Operation operation { get; private set; }
+        internal RemovalState removal_state { get; private set; }
         private string explanation;
 
         public Option (Json.Object definition) throws Error {
@@ -152,7 +191,9 @@ namespace WinQ4 {
             dependencies = requirements;
 
             var specification = definition.get_object_member ("operation");
-            switch (specification.get_string_member ("kind")) {
+            var kind = specification.get_string_member ("kind");
+            is_install = kind == "apt" || kind == "flatpak" || title.has_prefix ("Install ");
+            switch (kind) {
                 case "settings":
                     operation = new SettingsOperation (specification);
                     break;
@@ -198,28 +239,48 @@ namespace WinQ4 {
             current = observed.current;
             details = explanation + (observed.details == "" ? "" : "\n\n" + observed.details);
             blocked_by_dependencies = observed.dependency_blocked && dependencies.length > 0;
+            removal_state = observed.removal_state;
+            removal_details = observed.removal_details;
             if (state == OptionState.UNAVAILABLE && blocked_by_dependencies)
                 state = OptionState.PARTIAL;
-            if (state == OptionState.MATCHING)
-                selected = false;
+            if ((action == PlanAction.APPLY && state == OptionState.MATCHING) ||
+                (action == PlanAction.REMOVE && removal_state == RemovalState.ABSENT))
+                action = PlanAction.KEEP;
         }
 
-        public async void apply (Cancellable? cancellable = null) throws Error {
-            output ("Checking " + title);
+        public async void perform (PlanAction requested, Cancellable? cancellable = null) throws Error {
+            if (requested == PlanAction.KEEP)
+                return;
+            output (_("Checking %s").printf (feature_name));
             yield detect (cancellable);
+            if (requested == PlanAction.REMOVE) {
+                if (supports_removal && removal_state == RemovalState.ABSENT) {
+                    output (_("Already absent from the managed installation: %s").printf (feature_name));
+                    return;
+                }
+                if (!can_remove)
+                    throw new IOError.NOT_SUPPORTED ("%s: %s", title, removal_details != "" ?
+                        removal_details : "Removal is unavailable.");
+                output (_("Removing %s").printf (feature_name));
+                yield operation.remove (cancellable);
+                output (_("Verifying removal of %s").printf (feature_name));
+                yield detect (cancellable);
+                if (removal_state != RemovalState.ABSENT)
+                    throw new IOError.FAILED ("%s is still present in the managed installation.", title);
+                return;
+            }
             if (state == OptionState.UNAVAILABLE)
                 throw new IOError.NOT_SUPPORTED ("%s: %s", title, current);
             if (state == OptionState.MATCHING) {
-                output ("Already matches: " + title);
+                output (_("Already matches: %s").printf (feature_name));
                 return;
             }
-            output ("Applying " + title);
+            output (is_install ? _("Installing %s").printf (feature_name) : _("Applying %s").printf (feature_name));
             yield operation.apply (cancellable);
-            output ("Verifying " + title);
+            output (_("Verifying %s").printf (feature_name));
             yield detect (cancellable);
             if (state != OptionState.MATCHING)
                 throw new IOError.FAILED ("%s did not reach its desired state: %s", title, current);
-            output ("Applied and verified: " + title);
         }
     }
 }

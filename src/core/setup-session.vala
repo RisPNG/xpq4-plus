@@ -1,6 +1,6 @@
 namespace WinQ4 {
     public class AdministratorSession : Object {
-        private string[] option_ids;
+        private string[] approved_changes;
         private Subprocess? process;
         private DataInputStream? replies;
         private string diagnostic = "";
@@ -10,8 +10,8 @@ namespace WinQ4 {
 
         public signal void output (string text);
 
-        public AdministratorSession (string[] option_ids) {
-            this.option_ids = option_ids;
+        public AdministratorSession (string[] approved_changes) {
+            this.approved_changes = approved_changes;
         }
 
         public async string request (string action, string id, Cancellable? cancellable = null) throws Error {
@@ -21,8 +21,8 @@ namespace WinQ4 {
                 if (Environment.find_program_in_path ("pkexec") == null)
                     throw new IOError.NOT_SUPPORTED ("polkit's pkexec command is not available.");
                 string[] arguments = { "pkexec", Config.HELPER_PATH, "--apply", "--session" };
-                foreach (var option_id in option_ids)
-                    arguments += option_id;
+                foreach (var change in approved_changes)
+                    arguments += change;
                 process = new Subprocess.newv (arguments,
                     SubprocessFlags.STDIN_PIPE | SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
                 replies = new DataInputStream (process.get_stdout_pipe ());
@@ -96,9 +96,9 @@ namespace WinQ4 {
         public bool running { get; private set; }
         public bool stop_requested { get; set; }
 
-        public signal void progress (Option option, string text);
+        public signal void progress (PlanStep step, string text);
         public signal void administrator_output (string text);
-        public signal void completed (Option option, bool success, string text);
+        public signal void completed (PlanStep step, bool success, string text);
 
         public async void execute (ChangePlan plan) throws Error {
             if (running) {
@@ -106,29 +106,31 @@ namespace WinQ4 {
             }
             running = true;
             stop_requested = false;
-            string[] administrator_ids = {};
-            for (uint i = 0; i < plan.options.get_n_items (); i++) {
-                var option = (Option) plan.options.get_item (i);
-                if (option.requires_admin)
-                    administrator_ids += option.id;
+            string[] administrator_changes = {};
+            for (uint i = 0; i < plan.steps.get_n_items (); i++) {
+                var step = (PlanStep) plan.steps.get_item (i);
+                if (step.option.requires_admin)
+                    administrator_changes += step.action == PlanAction.REMOVE ? "remove:" + step.option.id : step.option.id;
             }
-            var administrator = new AdministratorSession (administrator_ids);
+            var administrator = new AdministratorSession (administrator_changes);
             administrator.output.connect ((text) => administrator_output (text));
             try {
-                for (uint i = 0; i < plan.options.get_n_items (); i++) {
+                for (uint i = 0; i < plan.steps.get_n_items (); i++) {
                     if (stop_requested) {
                         break;
                     }
-                    var option = (Option) plan.options.get_item (i);
-                    ulong output_handler = option.output.connect ((text) => progress (option, text));
+                    var step = (PlanStep) plan.steps.get_item (i);
+                    var option = step.option;
+                    bool removing = step.action == PlanAction.REMOVE;
+                    ulong output_handler = option.output.connect ((text) => progress (step, text));
                     option.operation.administrator = option.requires_admin ? administrator : null;
                     try {
-                        progress (option, "Applying and verifying the reviewed change...");
-                        yield option.apply ();
-                        option.selected = false;
-                        completed (option, true, "Applied and verified.");
+                        yield option.perform (step.action);
+                        if (option.action == step.action)
+                            option.action = PlanAction.KEEP;
+                        completed (step, true, removing ? _("Removed and verified.") : _("Applied and verified."));
                     } catch (Error error) {
-                        completed (option, false, error.message);
+                        completed (step, false, error.message);
                         throw error;
                     } finally {
                         option.disconnect (output_handler);

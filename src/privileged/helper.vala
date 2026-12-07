@@ -30,12 +30,17 @@ private int apply_session (string[] arguments) {
             throw new IOError.INVALID_ARGUMENT ("Select at least one administrator operation");
         var approved = new HashTable<string, WinQ4.PrivilegedChange> (str_hash, str_equal);
         for (int index = 3; index < arguments.length; index++) {
-            var identity = arguments[index];
+            var entry = arguments[index];
+            bool removing = entry.has_prefix ("remove:");
+            var identity = removing ? entry.substring (7) : entry;
             if (!identity.validate ())
                 throw new IOError.INVALID_DATA ("Invalid administrator operation ID");
             if (approved.contains (identity))
                 throw new IOError.INVALID_ARGUMENT ("Duplicate administrator operation: %s", identity);
-            approved.insert (identity, new WinQ4.PrivilegedChange (identity));
+            var change = new WinQ4.PrivilegedChange (identity);
+            if (removing && !change.supports_removal)
+                throw new IOError.NOT_SUPPORTED ("Removal is unavailable for this option: %s", identity);
+            approved.insert (identity, change);
         }
         write_session_response (responses, true);
 
@@ -48,7 +53,7 @@ private int apply_session (string[] arguments) {
             if (!line.has_suffix ("\n"))
                 throw new IOError.INVALID_DATA ("Incomplete administrator request");
             var request = line.substring (0, line.length - 1).split (" ", 2);
-            if (request.length != 2 || (request[0] != "inspect" && request[0] != "apply"))
+            if (request.length != 2 || (request[0] != "inspect" && request[0] != "apply" && request[0] != "remove"))
                 throw new IOError.INVALID_ARGUMENT ("Invalid administrator request");
             var change = approved.lookup (request[1]);
             if (change == null)
@@ -60,12 +65,14 @@ private int apply_session (string[] arguments) {
                 inspecting = false;
                 write_session_response (responses, true, result);
             } else {
-                while (next < arguments.length && arguments[next] != request[1])
+                bool removing = request[0] == "remove";
+                var entry = removing ? "remove:" + request[1] : request[1];
+                while (next < arguments.length && arguments[next] != entry)
                     next++;
                 if (next == arguments.length)
-                    throw new IOError.PERMISSION_DENIED ("This operation has already been passed in the setup run: %s", request[1]);
+                    throw new IOError.PERMISSION_DENIED ("This action was not approved or was already passed: %s", entry);
                 next++;
-                change.apply ();
+                change.apply (removing);
                 stdout.flush ();
                 write_session_response (responses, true);
             }
@@ -89,7 +96,7 @@ int main (string[] arguments) {
     if (arguments.length >= 3 && arguments[1] == "--apply" && arguments[2] == "--session")
         return apply_session (arguments);
     if (arguments.length != 3) {
-        stderr.printf ("Usage: winq4-helper --apply|--inspect|--plan OPTION_ID\n       winq4-helper --apply --session OPTION_ID...\n");
+        stderr.printf ("Usage: winq4-helper --apply|--inspect|--plan OPTION_ID\n       winq4-helper --apply --session [remove:]OPTION_ID...\n");
         return 2;
     }
     try {
