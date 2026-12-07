@@ -11,9 +11,9 @@ namespace WinQ4 {
         [GtkChild] private unowned Gtk.ScrolledWindow scroller;
         [GtkChild] private unowned Gtk.Box progress_box;
         [GtkChild] private unowned Gtk.Label current_label;
+        [GtkChild] private unowned Gtk.Label progress_label;
         [GtkChild] private unowned Gtk.ProgressBar progress_bar;
         [GtkChild] private unowned Gtk.Label stop_label;
-        [GtkChild] private unowned Gtk.Frame output_frame;
         [GtkChild] private unowned Gtk.ScrolledWindow output_scroller;
         [GtkChild] private unowned Gtk.TextView output_view;
         [GtkChild] private unowned Gtk.Button back_button;
@@ -37,15 +37,22 @@ namespace WinQ4 {
         private uint completed_count;
         private uint failure_count;
         private bool has_started;
-        private Gtk.TextMark output_end;
+        private double output_scroll_end;
+        private uint output_scroll_idle;
 
         public ReviewPage (Catalogue catalogue) {
             Object (catalogue: catalogue);
             session = new SetupSession ();
-            Gtk.TextIter end;
-            output_view.buffer.get_end_iter (out end);
-            output_end = output_view.buffer.create_mark (null, end, false);
-            output_view.get_accessible ().set_name (output_frame.label);
+            output_view.get_accessible ().set_name (_("Operation output"));
+            output_scroller.get_vadjustment ().changed.connect (() => {
+                var scrollbar = output_scroller.get_vadjustment ();
+                follow_output ();
+                output_scroll_end = scrollbar.upper - scrollbar.page_size;
+            });
+            destroy.connect (() => {
+                if (output_scroll_idle != 0)
+                    Source.remove (output_scroll_idle);
+            });
             back_button.clicked.connect (() => back_requested ());
             apply_button.clicked.connect (() => apply_plan.begin ());
             stop_button.clicked.connect (() => request_stop ());
@@ -75,7 +82,7 @@ namespace WinQ4 {
                     failure_count++;
                 result_rows.lookup (step.option.id).label = text;
                 progress_bar.fraction = (double) completed_count / plan.steps.get_n_items ();
-                progress_bar.text = _("%u of %u finished").printf (
+                progress_label.label = _("%u of %u finished").printf (
                     completed_count, plan.steps.get_n_items ());
                 if (success)
                     record_output (text);
@@ -95,6 +102,8 @@ namespace WinQ4 {
                 results_group.remove (row);
             result_rows.remove_all ();
             finished_options.remove_all ();
+            output_scroll_end = 0;
+            output_scroller.get_vadjustment ().value = 0;
             output_view.buffer.text = "";
             heading.label = _("Review changes");
             summary_label.label = plan.summary;
@@ -102,7 +111,6 @@ namespace WinQ4 {
             scroller.visible = true;
             results_frame.visible = false;
             progress_box.visible = false;
-            output_frame.visible = false;
             stop_label.visible = false;
             progress_bar.fraction = 0;
             back_button.sensitive = true;
@@ -157,11 +165,10 @@ namespace WinQ4 {
             has_started = true;
             scroller.visible = false;
             progress_box.visible = true;
-            output_frame.visible = true;
             approval_label.visible = false;
             heading.label = _("Applying changes");
-            summary_label.label = _("Changes are applied in order and checked afterwards.");
-            current_label.label = _("Starting the reviewed changes…");
+            summary_label.label = _("Please wait while WinQ4 applies your changes.");
+            current_label.label = _("Preparing setup…");
             var window = get_toplevel () as Gtk.Window;
             if (window != null)
                 window.set_default (null);
@@ -170,8 +177,7 @@ namespace WinQ4 {
             close_button.visible = false;
             stop_button.visible = true;
             stop_button.sensitive = true;
-            progress_bar.text = _("0 of %u finished").printf (plan.steps.get_n_items ());
-            output_scroller.get_vadjustment ().value = 0;
+            progress_label.label = _("%u of %u finished").printf (completed_count, plan.steps.get_n_items ());
             for (uint i = 0; i < plan.steps.get_n_items (); i++) {
                 var step = (PlanStep) plan.steps.get_item (i);
                 var row = new Gtk.Box (Gtk.Orientation.VERTICAL, 2);
@@ -236,8 +242,7 @@ namespace WinQ4 {
         }
 
         private void record_output (string text) {
-            var scrollbar = output_scroller.get_vadjustment ();
-            bool following_output = scrollbar.value >= scrollbar.upper - scrollbar.page_size - 1;
+            follow_output ();
             var buffer = output_view.buffer;
             Gtk.TextIter end;
             buffer.get_end_iter (out end);
@@ -249,8 +254,17 @@ namespace WinQ4 {
                 buffer.get_iter_at_offset (out cutoff, buffer.get_char_count () - 200000);
                 buffer.delete (ref start, ref cutoff);
             }
-            if (following_output)
-                output_view.scroll_to_mark (output_end, 0, false, 0, 1);
+        }
+
+        private void follow_output () {
+            if (output_scroll_idle != 0 || output_scroller.get_vadjustment ().value < output_scroll_end - 1)
+                return;
+            output_scroll_idle = Idle.add (() => {
+                output_scroll_idle = 0;
+                var scrollbar = output_scroller.get_vadjustment ();
+                scrollbar.value = scrollbar.upper - scrollbar.page_size;
+                return Source.REMOVE;
+            });
         }
     }
 }

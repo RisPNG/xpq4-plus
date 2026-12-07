@@ -1,3 +1,9 @@
+winq4 (0.3.4-1) unstable; urgency=medium
+
+  * Streamline the applying screen and keep the live output in view.
+
+ -- Ris Peng <hello@rispeng.com>  Mon, 07 Dec 2026 22:54:14 +0800
+
 winq4 (0.3.3-1) unstable; urgency=medium
 
   * Join the feature guides to the dropdowns and refine their pressed state.

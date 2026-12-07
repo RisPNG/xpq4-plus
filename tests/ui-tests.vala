@@ -368,35 +368,71 @@ private void apply_and_verify () {
         var heading = (Gtk.Label) review.get_template_child (typeof (WinQ4.ReviewPage), "heading");
         var progress = (Gtk.ProgressBar) review.get_template_child (typeof (WinQ4.ReviewPage), "progress_bar");
         var close = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "close_button");
-        var output_frame = (Gtk.Frame) review.get_template_child (typeof (WinQ4.ReviewPage), "output_frame");
+        var output_scroller = (Gtk.ScrolledWindow) review.get_template_child (typeof (WinQ4.ReviewPage), "output_scroller");
         var output = (Gtk.TextView) review.get_template_child (typeof (WinQ4.ReviewPage), "output_view");
         var results = (Gtk.Frame) review.get_template_child (typeof (WinQ4.ReviewPage), "results_frame");
         var window = new Gtk.Window (Gtk.WindowType.TOPLEVEL);
+        window.set_default_size (640, 460);
         window.add (review);
         window.present ();
         assert (!progress.get_parent ().visible);
-        assert (!output_frame.get_mapped ());
+        assert (!output_scroller.get_mapped ());
         assert (!output.editable);
         bool done = false;
         bool saw_output_while_running = false;
+        bool tested_live_scroll = false;
         bool close_requested = false;
         output.buffer.changed.connect (() => {
             if (!review.running || output.buffer.text.strip () == "")
                 return;
-            assert (output_frame.get_mapped () && output.get_mapped ());
+            assert (output_scroller.get_mapped () && output.get_mapped ());
             assert (!results.get_mapped ());
             saw_output_while_running = true;
+        });
+        ulong scroll_test = option.output.connect_after (() => {
+            if (tested_live_scroll)
+                return;
+            tested_live_scroll = true;
+            var scrollbar = output_scroller.get_vadjustment ();
+            var output_batch = new GLib.StringBuilder ();
+            for (int line = 1; line <= 80; line++)
+                output_batch.append_printf ("Reading package information for desktop dependencies (%d of 80)…\n", line);
+            for (int burst = 0; burst < 50; burst++) {
+                if (burst == 2)
+                    scrollbar.value = scrollbar.lower;
+                if (burst == 3)
+                    scrollbar.value = scrollbar.upper - scrollbar.page_size;
+                double previous_upper = scrollbar.upper;
+                option.output (output_batch.str);
+                int frames = 0;
+                output.add_tick_callback (() => ++frames < 2);
+                uint timeout = GLib.Timeout.add_seconds (2, () => {
+                    GLib.error ("The applying page did not render two frames.");
+                });
+                while (frames < 2)
+                    GLib.MainContext.default ().iteration (true);
+                GLib.Source.remove (timeout);
+                if (burst < 4)
+                    assert (scrollbar.upper > previous_upper);
+                if (burst == 2)
+                    assert (scrollbar.value == scrollbar.lower);
+                else
+                    assert (scrollbar.value >= scrollbar.upper - scrollbar.page_size - 1);
+            }
+            assert (!output.buffer.text.contains ("Checking desktop choice"));
         });
         review.close_requested.connect (() => close_requested = true);
         review.finished.connect (() => done = true);
         apply.clicked ();
         while (!done)
             GLib.MainContext.default ().iteration (true);
+        option.disconnect (scroll_test);
         assert (!review.running);
         assert (heading.label == "Changes complete");
         assert (progress.get_parent ().visible);
         assert (progress.fraction == 1.0);
         assert (saw_output_while_running);
+        assert (tested_live_scroll);
         assert (output.get_mapped () && results.get_mapped ());
         assert (output.buffer.text.contains ("Applied and verified."));
         assert (option.state == WinQ4.OptionState.MATCHING);
