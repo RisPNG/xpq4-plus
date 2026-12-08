@@ -1,3 +1,105 @@
+winq4 (0.3.24-1) unstable; urgency=medium
+
+  * Preserve native Trinity deletion markers when applying Nautilus window rules.
+  * Clarify which screenshot and recording tools Print Screen opens in Trinity.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 15:16:53 +0800
+
+winq4 (0.3.23-1) unstable; urgency=medium
+
+  * Add classic folder navigation and context actions to Nautilus.
+  * Use the active Trinity decorations and palette for Nautilus.
+  * Keep Vivaldi's tab launcher recognizable as the default web browser.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 14:58:48 +0800
+
+winq4 (0.3.22-1) unstable; urgency=medium
+
+  * Add a Trinity appearance choice to hide native progress bar percentages.
+  * Bring Nautilus forward when opening files and folders from other apps.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 14:41:33 +0800
+
+winq4 (0.3.21-1) unstable; urgency=medium
+
+  * Fix Super+E and open Nautilus in the Computer view by default.
+  * Hide the arrow on the XPQ4 Luna Start button.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 14:21:30 +0800
+
+winq4 (0.3.20-1) unstable; urgency=medium
+
+  * Set Atkinson Hyperlegible Next and Monaspace Krypton NF as desktop and terminal fonts.
+  * Match the panel date and weekday color to the clock time.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 14:09:26 +0800
+
+winq4 (0.3.19-1) unstable; urgency=medium
+
+  * Enable automatic reconnection for saved Wi-Fi profiles.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 13:32:26 +0800
+
+winq4 (0.3.18-1) unstable; urgency=medium
+
+  * Add an X11 recorder to the Print Screen capture chooser.
+  * Apply scrollbar and progress appearance through GTK account settings.
+  * Repair stale mouse-initiated window drags in Trinity.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 12:27:57 +0800
+
+winq4 (0.3.17-1) unstable; urgency=medium
+
+  * Reuse the active application window for tabbed launches.
+  * Keep the vertical scrollbar arrows visible throughout setup.
+  * Replace Klipper with CopyQ and keep clipboard history open when a window has focus.
+  * Arrange the panel tray and add United Kingdom regional formats with United States language and keyboard settings.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 12:04:05 +0800
+
+winq4 (0.3.16-1) unstable; urgency=medium
+
+  * Configure Vivaldi's native window, search engines, and Start Page.
+  * Add Nautilus and its context actions, folder defaults, and system shortcut.
+  * Add desktop icon, battery placement, duplicate launcher, and reversible dark mode choices.
+  * Start CopyQ when opening its shortcut and remove the text inside the progress bar.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 11:37:02 +0800
+
+winq4 (0.3.15-1) unstable; urgency=medium
+
+  * Open GNOME Screenshot with Print Screen and KSysGuard with Ctrl+Shift+Escape.
+  * Remove the bundled Desktop Access and Konqueror buttons from the XPQ4 Luna panel.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 11:08:38 +0800
+
+winq4 (0.3.14-1) unstable; urgency=medium
+
+  * Open the Trinity menu on a solo Left Super tap so Super shortcuts can work.
+  * Launch the terminal and monitor shortcut helper through Python from Trinity Input Actions.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 10:46:59 +0800
+
+winq4 (0.3.13-1) unstable; urgency=medium
+
+  * Show the normal install icon when a branch contains blocked or unselected choices.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 10:23:23 +0800
+
+winq4 (0.3.12-1) unstable; urgency=medium
+
+  * Make the whole-feature icon visibly distinct in the feature tree and menu.
+  * Show the whole-feature icon for branches whose children are already configured.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 09:58:39 +0800
+
+winq4 (0.3.11-1) unstable; urgency=medium
+
+  * Follow the desktop theme throughout the setup wizard.
+  * Show the whole-feature icon when all eligible choices in a branch are selected.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 09:45:07 +0800
+
 winq4 (0.3.10-1) unstable; urgency=medium
 
   * Use the active Trinity style for feature selection scrollbars.

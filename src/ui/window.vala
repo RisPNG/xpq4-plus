@@ -42,10 +42,10 @@ namespace WinQ4 {
         private enum FeatureState {
             NONE = 0,
             LOCAL,
+            INCOMPLETE,
             CAN_INSTALL,
             CAN_EXCLUDE,
-            QUEUED,
-            ALL_SELECTED_FOR_INSTALL
+            QUEUED
         }
 
         private const string[] CATEGORY_IDS = {
@@ -381,37 +381,33 @@ namespace WinQ4 {
             choices.get (iter, Column.OPTION, out option);
             FeatureState state = FeatureState.NONE;
             if (option != null) {
-                if (option.action == PlanAction.APPLY ||
-                    (option.action == PlanAction.KEEP && option.state == OptionState.MATCHING))
+                bool apply_queued = option.action == PlanAction.APPLY;
+                bool configured = option.action == PlanAction.KEEP && option.state == OptionState.MATCHING;
+                if (apply_queued || configured)
                     state |= FeatureState.LOCAL;
+                if (!(configured || (apply_queued && option.can_apply)))
+                    state |= FeatureState.INCOMPLETE;
                 if (option.can_apply || (option.action == PlanAction.REMOVE && option.state == OptionState.MATCHING))
                     state |= FeatureState.CAN_INSTALL;
-                if (option.action == PlanAction.APPLY || (option.action == PlanAction.KEEP && option.can_remove))
+                if (apply_queued || (option.action == PlanAction.KEEP && option.can_remove))
                     state |= FeatureState.CAN_EXCLUDE;
                 if (option.action != PlanAction.KEEP)
                     state |= FeatureState.QUEUED;
-                if (option.action == PlanAction.APPLY && option.can_apply)
-                    state |= FeatureState.ALL_SELECTED_FOR_INSTALL;
             } else {
                 Gtk.TreeIter child;
                 if (choices.iter_children (out child, iter)) {
-                    bool all_selected = true;
                     do {
-                        var child_state = update_feature_row (child);
-                        all_selected = all_selected && (child_state & FeatureState.ALL_SELECTED_FOR_INSTALL) != 0;
-                        state |= child_state;
+                        state |= update_feature_row (child);
                     } while (choices.iter_next (ref child));
-                    if (!all_selected)
-                        state &= ~FeatureState.ALL_SELECTED_FOR_INSTALL;
                 }
                 if ((state & FeatureState.QUEUED) != 0)
                     state |= FeatureState.CAN_EXCLUDE;
                 else
                     state &= ~FeatureState.CAN_EXCLUDE;
             }
+            bool entire = option == null && (state & FeatureState.INCOMPLETE) == 0;
             var glyph = (state & FeatureState.LOCAL) == 0 ? FeatureGlyph.UNAVAILABLE :
-                option == null && (state & FeatureState.ALL_SELECTED_FOR_INSTALL) != 0
-                    ? FeatureGlyph.ENTIRE : FeatureGlyph.INDIVIDUAL;
+                entire ? FeatureGlyph.ENTIRE : FeatureGlyph.INDIVIDUAL;
             choices.set (iter, Column.ACTION_GLYPH, glyph, Column.ACTION_SENSITIVE, !busy,
                 Column.ACTION_PENDING, (state & FeatureState.QUEUED) != 0, Column.STATE, (uint) state);
             return state;

@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+import argparse
+import html
+import os
+import subprocess
+from urllib.parse import unquote_to_bytes, urlsplit
+
+
+COMMAND_RUNNER = r'''
+builtin history -s "$1"
+if declare -F _bash_history_sync >/dev/null; then
+    _bash_history_sync
+else
+    builtin history -a
+fi
+( builtin eval -- "$1" )
+status=$?
+printf '\nExit status: %s.\nPress any key to close this terminal...' "$status"
+IFS= builtin read -r -s -n 1
+printf '\n'
+exit "$status"
+'''
+
+
+def local_path(uri):
+    location = urlsplit(uri)
+    path = os.fsdecode(unquote_to_bytes(location.path))
+    if location.scheme != "file" or location.hostname not in (None, "localhost") or not os.path.isabs(path) or "\0" in path:
+        raise ValueError("This action requires a local file or folder.")
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=("copy-name", "copy-path", "copy-uri", "terminal", "execute", "code"))
+    parser.add_argument("uris", nargs="+")
+    args = parser.parse_args()
+
+    try:
+        if args.action.startswith("copy-"):
+            values = args.uris if args.action == "copy-uri" else [local_path(uri) for uri in args.uris]
+            if args.action == "copy-name":
+                values = [os.path.basename(value.rstrip(os.sep)) or os.sep for value in values]
+            text = os.fsencode("\n".join(values))
+            for selection in ("clipboard", "primary"):
+                subprocess.run(["/usr/bin/xclip", "-selection", selection, "-in"], input=text, check=True)
+            return 0
+
+        if len(args.uris) != 1:
+            raise ValueError("Select one folder for this action.")
+        directory = local_path(args.uris[0])
+        if not os.path.isdir(directory):
+            raise ValueError("The selected item is not a folder.")
+
+        if args.action == "code":
+            subprocess.Popen(["/usr/bin/code", "--new-window", "--", directory])
+        elif args.action == "terminal":
+            subprocess.Popen(["/usr/bin/kgx", "--tab", "--working-directory=" + directory])
+        else:
+            result = subprocess.run(["/usr/bin/zenity", "--entry", "--title=Execute command here",
+                                     "--text=" + html.escape(directory) + "\nEnter a Bash command."],
+                                    capture_output=True, text=True)
+            command = result.stdout.removesuffix("\n")
+            if result.returncode == 0 and command.strip():
+                subprocess.Popen(["/usr/bin/kgx", "--working-directory=" + directory,
+                                  "--", "/bin/bash", "-ic", COMMAND_RUNNER, "nautilus-command", command])
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        subprocess.run(["/usr/bin/zenity", "--error", "--title=Nautilus action", "--text=" + html.escape(str(error))])
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

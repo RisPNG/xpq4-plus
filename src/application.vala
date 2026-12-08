@@ -2,6 +2,8 @@ namespace WinQ4 {
     public class Application : Gtk.Application {
         private Catalogue? catalogue;
         private SimpleAction refresh_action;
+        private FileMonitor? theme_css_monitor;
+        private uint theme_css_reload;
 
         public Application () {
             Object (application_id: "com.rispeng.WinQ4", flags: ApplicationFlags.DEFAULT_FLAGS);
@@ -9,6 +11,8 @@ namespace WinQ4 {
 
         protected override void startup () {
             base.startup ();
+            Gtk.Settings.get_default ().notify["gtk-theme-name"].connect (watch_theme_css);
+            watch_theme_css ();
             Gtk.IconTheme.get_default ().add_resource_path ("/com/rispeng/WinQ4/icons");
             Gtk.Window.set_default_icon_name (application_id);
             var quit_action = new SimpleAction ("quit", null);
@@ -47,6 +51,53 @@ namespace WinQ4 {
                 about.present ();
             });
             add_action (about_action);
+        }
+
+        protected override void shutdown () {
+            Gtk.Settings.get_default ().notify["gtk-theme-name"].disconnect (watch_theme_css);
+            theme_css_monitor?.cancel ();
+            theme_css_monitor = null;
+            if (theme_css_reload != 0) {
+                Source.remove (theme_css_reload);
+                theme_css_reload = 0;
+            }
+            base.shutdown ();
+        }
+
+        private void watch_theme_css () {
+            theme_css_monitor?.cancel ();
+            theme_css_monitor = null;
+            if (theme_css_reload != 0) {
+                Source.remove (theme_css_reload);
+                theme_css_reload = 0;
+            }
+
+            var settings = Gtk.Settings.get_default ();
+            string theme = settings.gtk_theme_name;
+            if (theme != "Q4OS01" && theme != "Q4OS02")
+                return;
+
+            var target = File.new_for_path (Path.build_filename (Environment.get_home_dir (),
+                ".themes", theme, "gtk-3.0", "gtk.css"));
+            for (var parent = target.get_parent (); parent != null && !parent.query_exists (); parent = parent.get_parent ())
+                target = parent;
+
+            try {
+                theme_css_monitor = target.monitor_file (FileMonitorFlags.WATCH_MOVES);
+            } catch (Error error) {
+                warning ("%s", error.message);
+                return;
+            }
+            theme_css_monitor.changed.connect (() => {
+                if (theme_css_reload != 0)
+                    Source.remove (theme_css_reload);
+                theme_css_reload = Timeout.add (200, () => {
+                    theme_css_reload = 0;
+                    // Q4OS updates the palette without changing the GTK theme name.
+                    settings.notify_property ("gtk-theme-name");
+                    return Source.REMOVE;
+                });
+            });
         }
 
         protected override void activate () {

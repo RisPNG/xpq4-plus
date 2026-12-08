@@ -10,11 +10,213 @@
       "risk": "Moderate",
       "current": "",
       "desired": "Apply the XPQ4 Windows XP Luna theme and WinQ4 desktop preferences.",
-      "details": "Uses the official XPQ4 installer for Q4OS Trinity. Sets the Q4OS menu icon, Euphoria with Random setup and a 30-minute timer, the screen saver and lock preferences, 1.00 scaling, and the Redmond splash.",
+      "details": "Uses the official XPQ4 installer for Q4OS Trinity. Removes the bundled Desktop Access and Konqueror panel buttons when applying Luna. Sets the Q4OS menu icon, Euphoria with Random setup and a 30-minute timer, the screen saver and lock preferences, 1.00 scaling, and the Redmond splash.",
       "requires_admin": true,
       "dependencies": [],
       "operation": {
         "kind": "xpq4-preset"
+      }
+    },
+    {
+      "id": "desktop-xpq4-panel-cleanup",
+      "title": "Remove XPQ4 panel shortcuts",
+      "description": "Remove the Desktop Access button and the bundled Konqueror launcher from the Trinity panel.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Remove the Desktop Access button and the bundled Konqueror launcher.",
+      "details": "Applies to the XPQ4 panel layout and backs up the account’s panel configuration.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "xpq4-panel-cleanup"
+      }
+    },
+    {
+      "id": "appearance-gtk-controls",
+      "title": "GTK scrollbar and progress appearance",
+      "description": "Keep GTK scrollbars visible and hide progress-bar text across your account.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Use persistent GTK scrollbars, with arrow buttons in GTK 3, and hide progress-bar labels.",
+      "details": "Adds GTK 3 and GTK 4 user overrides on top of the selected theme and backs up existing settings. GTK 4 uses scrollbars without stepper buttons. Restart open apps to load the changes.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "configuration",
+        "replace_symlinks": true,
+        "files": [
+          {
+            "path": "$CONFIG/gtk-3.0/settings.ini",
+            "format": "ini",
+            "payload": "gtk-scrollbars.ini"
+          },
+          {
+            "path": "$CONFIG/gtk-3.0/gtk.css",
+            "format": "css",
+            "payload": "gtk3-controls.css"
+          },
+          {
+            "path": "$CONFIG/gtk-4.0/settings.ini",
+            "format": "ini",
+            "payload": "gtk-scrollbars.ini"
+          },
+          {
+            "path": "$CONFIG/gtk-4.0/gtk.css",
+            "format": "css",
+            "payload": "gtk4-controls.css"
+          }
+        ]
+      }
+    },
+    {
+      "id": "appearance-trinity-progress",
+      "title": "Hide Trinity progress-bar percentages",
+      "description": "Hide percentage text inside native Trinity progress bars, including Q4OS Setup.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Draw progress bars in the current Trinity style without text inside the bar.",
+      "details": "Uses the current Trinity widget style and hides its progress-bar percentage labels. Restart open Trinity apps to load the change. Reapply after changing the widget style outside WinQ4.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-progress-theme"
+      }
+    },
+    {
+      "id": "appearance-desktop-fonts",
+      "title": "Desktop and fixed-width fonts",
+      "description": "Use Atkinson Hyperlegible Next for desktop text and Monaspace Krypton NF for fixed-width text.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Apply the desktop and fixed-width fonts.",
+      "details": "Sets the Trinity and GTK interface fonts to 8 pt and Trinity window titles to 10 pt bold. Applies the fonts to Konsole and the configured Trinity tray clock. Sets Fontconfig defaults for apps that request a generic sans-serif or monospace font. Restart open apps to load font preferences.",
+      "requires_admin": false,
+      "dependencies": [
+        "appearance-gnome-fonts"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "refresh_trinity_fonts": true,
+        "files": [
+          {
+            "path": "$TDE_CONFIG/kdeglobals",
+            "format": "trinity-ini",
+            "payload": "fonts/trinity.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/kdesktoprc",
+            "format": "trinity-ini",
+            "payload": "fonts/trinity-desktop.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/konsolerc",
+            "format": "trinity-ini",
+            "payload": "fonts/konsole.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/systemtray_panelappletrc",
+            "format": "trinity-ini",
+            "payload": "fonts/trinity-tray-clock.ini",
+            "if_present": true
+          },
+          {
+            "path": "$HOME/.gtkrc-q4os",
+            "format": "text-keys",
+            "payload": "fonts/gtk2-q4os.conf",
+            "if_present": true,
+            "replace_symlinks": true,
+            "replace_only": true
+          },
+          {
+            "path": "$CONFIG/gtk-3.0/settings.ini",
+            "format": "ini",
+            "payload": "fonts/gtk.ini",
+            "replace_symlinks": true
+          },
+          {
+            "path": "$CONFIG/gtk-3.0/settings_trinity.ini",
+            "format": "ini",
+            "payload": "fonts/gtk.ini",
+            "if_present": true,
+            "replace_symlinks": true
+          },
+          {
+            "path": "$CONFIG/gtk-4.0/settings.ini",
+            "format": "ini",
+            "payload": "fonts/gtk.ini",
+            "replace_symlinks": true
+          },
+          {
+            "path": "$CONFIG/fontconfig/conf.d/50-winq4-fonts.conf",
+            "format": "copy",
+            "payload": "fonts/fontconfig.conf"
+          }
+        ]
+      }
+    },
+    {
+      "id": "appearance-gnome-fonts",
+      "title": "GNOME interface and monospace fonts",
+      "description": "Set the interface and monospace defaults used by apps that follow GNOME preferences.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Atkinson Hyperlegible Next 8 for interface text and Monaspace Krypton NF 8 for monospace text.",
+      "details": "Also applies to GNOME Console when Use System Font is enabled.",
+      "requires_admin": false,
+      "dependencies": [
+        "fonts-atkinson-next",
+        "fonts-monaspace-krypton"
+      ],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          {
+            "schema": "org.gnome.desktop.interface",
+            "key": "font-name",
+            "value": "'Atkinson Hyperlegible Next 8'"
+          },
+          {
+            "schema": "org.gnome.desktop.interface",
+            "key": "monospace-font-name",
+            "value": "'Monaspace Krypton NF 8'"
+          }
+        ]
+      }
+    },
+    {
+      "id": "appearance-dark-mode",
+      "title": "System dark mode",
+      "description": "Prefer dark colors in applications that follow the system appearance.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Prefer a dark appearance.",
+      "details": "Publishes the account’s dark appearance preference to compatible native, Flatpak, and AppImage applications. Reverting this choice prefers a light appearance.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "settings",
+        "reversible": true,
+        "revert_details": "Prefer a light appearance instead.",
+        "settings": [
+          {
+            "schema": "org.gnome.desktop.interface",
+            "key": "color-scheme",
+            "value": "'prefer-dark'",
+            "revert": "'prefer-light'"
+          }
+        ]
       }
     },
     {
@@ -35,6 +237,46 @@
         "packages": [
           "copyq",
           "copyq-plugins"
+        ]
+      }
+    },
+    {
+      "id": "apps-gnome-screenshot",
+      "title": "GNOME Screenshot",
+      "description": "Install GNOME Screenshot for interactive screen, window, and area capture.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install GNOME Screenshot.",
+      "details": "APT installs the gnome-screenshot package.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "removable": true,
+        "packages": [
+          "gnome-screenshot"
+        ]
+      }
+    },
+    {
+      "id": "apps-screen-recorder",
+      "title": "SimpleScreenRecorder",
+      "description": "Install SimpleScreenRecorder for full-screen and area recording on Trinity X11.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install SimpleScreenRecorder.",
+      "details": "APT installs the simplescreenrecorder package. Choose what to record and start recording in the app.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "removable": true,
+        "packages": [
+          "simplescreenrecorder"
         ]
       }
     },
@@ -203,6 +445,44 @@
         "package_prefix": "fonts-",
         "no_recommends": true,
         "no_suggests": true
+      }
+    },
+    {
+      "id": "fonts-monaspace-krypton",
+      "title": "Install Monaspace Krypton NF",
+      "description": "Install the Monaspace Krypton Nerd Font for fixed-width text.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Make Monaspace Krypton NF available to your applications.",
+      "details": "Downloads the regular, italic, bold, and bold italic OpenType faces from the official Monaspace repository and verifies their SHA-256 digests. An existing installation of the family is reused.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "monaspace-krypton"
+      }
+    },
+    {
+      "id": "fonts-atkinson-next",
+      "title": "Install Atkinson Hyperlegible Next",
+      "description": "Install the Atkinson Hyperlegible Next font for interface text.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Make Atkinson Hyperlegible Next available to your applications.",
+      "details": "Downloads a verified upstream archive and installs all seven OpenType weights in upright and italic styles. An existing installation of the family is reused.",
+      "requires_admin": false,
+      "dependencies": [
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "atkinson-next"
       }
     },
     {
@@ -600,6 +880,38 @@
       }
     },
     {
+      "id": "system-wifi-autoconnect",
+      "title": "Reconnect to saved Wi-Fi automatically",
+      "description": "Enable NetworkManager autoconnect for the saved Wi-Fi networks available to your account.",
+      "category": "system",
+      "scope": "Saved network profiles",
+      "risk": "Low",
+      "current": "",
+      "desired": "Enable autoconnect for saved Wi-Fi network profiles so NetworkManager can rejoin them after a drop or when the computer wakes.",
+      "details": "Changes the autoconnect flag on saved Wi-Fi profiles for joining networks. It leaves the active connection in place and preserves hotspot settings, priorities, and credentials. Reapply after saving new Wi-Fi profiles.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system"
+      }
+    },
+    {
+      "id": "system-en-locales",
+      "title": "British and American English locales",
+      "description": "Generate the English locales used by the regional settings.",
+      "category": "system",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Make en_GB.UTF-8 and en_US.UTF-8 available.",
+      "details": "Makes both UTF-8 locales available to applications and keeps the current system defaults.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system"
+      }
+    },
+    {
       "id": "system-monitor-controls",
       "title": "Enable DDC/CI monitor controls",
       "description": "Enable DDC/CI monitor controls.",
@@ -758,6 +1070,32 @@
       }
     },
     {
+      "id": "development-console-font",
+      "title": "Use the system monospace font in Console",
+      "description": "Use Monaspace Krypton NF for terminal text in GNOME Console.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Use the system monospace font in GNOME Console.",
+      "details": "Enables GNOME Console’s system font preference so the terminal follows your configured monospace font.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-console",
+        "appearance-gnome-fonts"
+      ],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          {
+            "schema": "org.gnome.Console",
+            "key": "use-system-font",
+            "value": "true"
+          }
+        ]
+      }
+    },
+    {
       "id": "browsers-firefox",
       "title": "Firefox preferences",
       "description": "Vertical tabs, privacy preferences, DRM and visible scrollbars.",
@@ -819,13 +1157,13 @@
     {
       "id": "browsers-vivaldi",
       "title": "Vivaldi layout and preferences",
-      "description": "Left tabs, auto-hide, dark theme, panels and the documented browsing preferences.",
+      "description": "Native window decorations, left tabs, auto-hide, dark theme, Google search and a clear Start Page.",
       "category": "browsers",
       "scope": "Your account",
       "risk": "Moderate",
       "current": "",
-      "desired": "Left tabs, auto-hide, dark theme, panels and the documented browsing preferences.",
-      "details": "Close Vivaldi first. Merges only shipped preferences; bookmarks, history, passwords and unrelated profile settings are retained. These preferences include disabling phishing protection and allowing pop-ups and insecure content, as in the setup specification. Ordinary, new-window and private-window launchers use the documented X11 and VivaldiCssMods flags. Existing search engines, dashboard widgets, custom web panels, toolbar identifiers and sign-in metadata are retained.",
+      "desired": "Native window decorations, left tabs, auto-hide, dark theme, Google search and a clear Start Page.",
+      "details": "Close Vivaldi first. Sets Google as the default in every search context and adds YouTube as yt. Moves an existing yt shortcut to the first free numbered variant. Clears Dashboard widgets and hides Speed Dial bookmarks on the Start Page while keeping the bookmarks. Preserves other search engines, history, passwords, custom panels and sign-in data. These preferences include disabling phishing protection and allowing pop-ups and insecure content. Ordinary, new-window and private-window launchers use X11 and VivaldiCssMods.",
       "requires_admin": false,
       "dependencies": [
         "browsers-vivaldi-install"
@@ -835,8 +1173,16 @@
         "files": [
           {
             "path": "$CONFIG/vivaldi/Default/Preferences",
-            "format": "json",
+            "format": "vivaldi-profile",
             "payload": "vivaldi/Preferences"
+          },
+          {
+            "path": "$CONFIG/vivaldi/Default/Web Data",
+            "format": "vivaldi-data"
+          },
+          {
+            "path": "$CONFIG/vivaldi/Default/Bookmarks",
+            "format": "vivaldi-data"
           },
           {
             "path": "$CONFIG/winq4/vivaldi/persistent-horizontal-menu.css",
@@ -844,10 +1190,17 @@
             "payload": "vivaldi/persistent-horizontal-menu.css"
           },
           {
+            "path": "$DATA/winq4/helpers/trinity-shortcut-helper",
+            "format": "binary",
+            "payload": "helpers/trinity-shortcut-helper",
+            "executable": true
+          },
+          {
             "path": "$DATA/applications/vivaldi-stable.desktop",
             "format": "desktop",
             "base_path": "/usr/share/applications/vivaldi-stable.desktop",
             "payload": "vivaldi/launcher.ini",
+            "launch_tab": true,
             "launch_flags": [
               "--ozone-platform=x11",
               "--enable-features=VivaldiCssMods"
@@ -879,7 +1232,7 @@
       "risk": "Low",
       "current": "",
       "desired": "Set Vivaldi for web pages and HTTP/HTTPS links.",
-      "details": "Selects Vivaldi for web links in the desktop session and sets BROWSER. Sign out and back in for the environment change.",
+      "details": "Selects Vivaldi for web links in the desktop session, repairs older WinQ4 Vivaldi launchers, and sets BROWSER. Sign out and back in for the environment change.",
       "requires_admin": false,
       "dependencies": [
         "browsers-vivaldi-install"
@@ -888,9 +1241,26 @@
         "kind": "configuration",
         "files": [
           {
+            "path": "$DATA/winq4/helpers/trinity-shortcut-helper",
+            "format": "binary",
+            "payload": "helpers/trinity-shortcut-helper",
+            "executable": true
+          },
+          {
+            "path": "$DATA/applications/vivaldi-stable.desktop",
+            "format": "desktop",
+            "if_present": true
+          },
+          {
             "path": "$CONFIG/mimeapps.list",
             "format": "mimeapps",
             "payload": "default-applications/browser.list"
+          },
+          {
+            "path": "$CONFIG/trinity-mimeapps.list",
+            "format": "ini",
+            "payload": "default-applications/browser.list",
+            "if_present": true
           },
           {
             "path": "$CONFIG/environment.d/90-winq4-browser.conf",
@@ -1123,27 +1493,20 @@
     },
     {
       "id": "applications-copyq-startup",
-      "title": "Start CopyQ automatically",
-      "description": "Enable CopyQ when you sign in.",
+      "title": "Use CopyQ as the clipboard manager",
+      "description": "Replace Klipper in the system tray and start CopyQ when you sign in.",
       "category": "applications",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Enable CopyQ when you sign in.",
-      "details": "Starts CopyQ at sign-in through the account's XDG autostart directory.",
+      "desired": "Start CopyQ now and at sign-in. Disable Klipper’s autostart.",
+      "details": "Enables the CopyQ tray icon and removes Klipper from the running desktop, including its optional panel applet.",
       "requires_admin": false,
       "dependencies": [
         "apps-copyq"
       ],
       "operation": {
-        "kind": "configuration",
-        "files": [
-          {
-            "path": "$CONFIG/autostart/com.github.hluk.copyq.desktop",
-            "format": "copy",
-            "payload": "copyq.desktop"
-          }
-        ]
+        "kind": "trinity-clipboard"
       }
     },
     {
@@ -1668,6 +2031,385 @@
       }
     },
     {
+      "id": "desktop-regional-formats",
+      "title": "British formats and US English",
+      "description": "Use UK formats and Monday-start calendars with US English and a US keyboard.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Use British regional formats and retain the US English language and keyboard layout.",
+      "details": "Sets the Trinity and X11 login preferences for dates, 24-hour time, numbers, currency, and units. Sign out and back in for the new login environment.",
+      "requires_admin": false,
+      "dependencies": [
+        "system-en-locales"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "required_paths": [
+          "/opt/trinity/bin/kreadconfig",
+          "/opt/trinity/bin/kwriteconfig"
+        ],
+        "files": [
+          {
+            "path": "$TDE_CONFIG/kdeglobals",
+            "format": "trinity-ini",
+            "payload": "trinity-regional-locale.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/kxkbrc",
+            "format": "trinity-ini",
+            "payload": "trinity-keyboard-us.ini"
+          },
+          {
+            "path": "$HOME/.xsessionrc",
+            "format": "block",
+            "payload": "regional-locale.sh"
+          }
+        ]
+      }
+    },
+    {
+      "id": "apps-tdepowersave",
+      "title": "Trinity Power Manager",
+      "description": "Install the Trinity power manager and its battery indicator.",
+      "category": "desktop",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Trinity Power Manager.",
+      "details": "APT installs tdepowersave-trinity from the configured Q4OS repositories.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "removable": true,
+        "packages": [
+          "tdepowersave-trinity"
+        ]
+      }
+    },
+    {
+      "id": "desktop-battery-panel",
+      "title": "Panel clock and status icons",
+      "description": "Keep the clock, battery, sound, network, and CopyQ together at the right of the Trinity panel.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Show 24-hour time with seconds, date, and weekday. Order status icons from the clock outward as battery, sound, network, and CopyQ.",
+      "details": "Uses the clock built into the tray, matches the weekday and date color to the time, starts Trinity Power Manager, and keeps later tray icons to the left of CopyQ.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-tdepowersave",
+        "applications-copyq-startup",
+        "desktop-regional-formats"
+      ],
+      "operation": {
+        "kind": "trinity-battery-panel"
+      }
+    },
+    {
+      "id": "desktop-window-drag",
+      "title": "Fix window dragging after mouse release",
+      "description": "Stop Trinity windows from following the pointer after the mouse button is released.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Move windows live and stop drag requests when the initiating mouse button is already up.",
+      "details": "Uses live window dragging in TWin and checks late X11 drag requests. Applies to client-side title bars such as Nautilus.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-window-drag"
+      }
+    },
+    {
+      "id": "desktop-icons",
+      "title": "Show the three system desktop icons",
+      "description": "Show My Computer, My Network Places, and Trash as the Trinity system desktop icons.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Keep My Computer, My Network Places, and Trash on the desktop.",
+      "details": "Hides other bundled Trinity shortcuts and device icons. Your own desktop files are preserved.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-desktop-icons"
+      }
+    },
+    {
+      "id": "apps-nautilus",
+      "title": "Nautilus file manager",
+      "description": "Install Nautilus with GVfs filesystem support and Python extensions.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Nautilus and its supporting packages.",
+      "details": "APT installs Nautilus, GVfs backends, Python extension support, xclip and Zenity.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "removable": true,
+        "packages": [
+          "nautilus",
+          "python3-nautilus",
+          "gir1.2-gtk-4.0",
+          "gvfs-backends",
+          "xclip",
+          "zenity"
+        ]
+      }
+    },
+    {
+      "id": "files-nautilus-explorer",
+      "title": "Nautilus as the default file manager",
+      "description": "Open folders and Trinity’s computer, documents, and network locations as Nautilus tabs.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open each request in a new tab of Nautilus’s most recently active window, or open a window if needed.",
+      "details": "Sets XDG and Trinity folder associations and installs the Nautilus tab action. A rule for normal Nautilus windows lets file-open and reveal requests bring them in front of other apps. Restart Nautilus after applying if it was already open.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-nautilus"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "required_applications": [
+          "org.gnome.Nautilus.desktop"
+        ],
+        "files": [
+          {
+            "path": "$DATA/winq4/helpers/winq4-nautilus",
+            "format": "binary",
+            "payload": "helpers/winq4-nautilus",
+            "executable": true
+          },
+          {
+            "path": "$DATA/nautilus-python/extensions/winq4-tabs.py",
+            "format": "binary",
+            "payload": "nautilus-tabs.py"
+          },
+          {
+            "path": "$DATA/applications/org.gnome.Nautilus.desktop",
+            "format": "desktop",
+            "base_path": "/usr/share/applications/org.gnome.Nautilus.desktop",
+            "payload": "nautilus-launcher.ini"
+          },
+          {
+            "path": "$CONFIG/mimeapps.list",
+            "format": "mimeapps",
+            "payload": "default-applications/nautilus.list"
+          },
+          {
+            "path": "$TDE_CONFIG/profilerc",
+            "format": "trinity-mimeapps",
+            "payload": "default-applications/nautilus.list"
+          },
+          {
+            "path": "$TDE_CONFIG/twinrulesrc",
+            "format": "trinity-window-rule",
+            "payload": "nautilus-window-rule.ini"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-nautilus-appearance",
+      "title": "Nautilus folder appearance",
+      "description": "Use a compact icon grid, path breadcrumbs, and familiar places in Nautilus.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Show compact icons, clickable path segments, and common folders alongside the file view.",
+      "details": "Uses Nautilus’s native path bar, sidebar, and context menus. Press Ctrl+L to type a location. The context menu can create links, and List View can expand folders in place.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-nautilus",
+        "files-nautilus-places",
+        "files-nautilus-theme"
+      ],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          {
+            "schema": "org.gnome.nautilus.preferences",
+            "key": "always-use-location-entry",
+            "value": "false"
+          },
+          {
+            "schema": "org.gnome.nautilus.preferences",
+            "key": "default-folder-viewer",
+            "value": "'icon-view'"
+          },
+          {
+            "schema": "org.gnome.nautilus.preferences",
+            "key": "click-policy",
+            "value": "'double'"
+          },
+          {
+            "schema": "org.gnome.nautilus.preferences",
+            "key": "show-create-link",
+            "value": "true"
+          },
+          {
+            "schema": "org.gnome.nautilus.icon-view",
+            "key": "default-zoom-level",
+            "value": "'small'"
+          },
+          {
+            "schema": "org.gnome.nautilus.list-view",
+            "key": "use-tree-view",
+            "value": "true"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-nautilus-places",
+      "title": "Nautilus sidebar places",
+      "description": "Add Computer and common personal folders to the GTK bookmarks sidebar.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Show Computer and existing Documents, Downloads, Music, Pictures, and Videos folders.",
+      "details": "Uses your configured personal folder locations and preserves existing bookmarks and labels. GTK file dialogs that share these bookmarks can also show the places.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-nautilus"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$CONFIG/gtk-3.0/bookmarks",
+            "format": "gtk-bookmarks"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-nautilus-theme",
+      "title": "Nautilus Trinity theme integration",
+      "description": "Use Trinity's window decorations, colors, and icons in Nautilus.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Follow the active Trinity frame, palette, and icon theme in Nautilus.",
+      "details": "Applies to Nautilus in a Trinity X11 session. File views, buttons, menus, and dialogs use the selected colors with native GTK controls. Restart Nautilus after applying.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-nautilus"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$DATA/nautilus-python/extensions/winq4-appearance.py",
+            "format": "binary",
+            "payload": "nautilus-appearance.py"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-nautilus-actions",
+      "title": "Actions for Nautilus",
+      "description": "Install the Nautilus extension for WinQ4’s file and folder context actions.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install and configure the Actions for Nautilus extension.",
+      "details": "Installs a verified upstream release and adds the WinQ4 action definitions to your account.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-nautilus",
+        "development-install-tools"
+      ],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "nautilus-actions",
+        "preserve_arrays": true,
+        "files": [
+          {
+            "path": "$DATA/winq4/helpers/winq4-nautilus-action",
+            "format": "binary",
+            "payload": "helpers/winq4-nautilus-action",
+            "executable": true
+          },
+          {
+            "path": "$HOME/.local/share/actions-for-nautilus/config.json",
+            "format": "json",
+            "payload": "nautilus-actions.json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "desktop-shortcut-screenshot",
+      "title": "Print Screen shortcut",
+      "description": "Choose a screenshot or screen recording with Print Screen.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open the screen capture chooser with Print Screen.",
+      "details": "In Trinity, choose GNOME Screenshot for still images or SimpleScreenRecorder for video. The combined screenshot and recording overlay is part of a GNOME Shell session.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-gnome-screenshot",
+        "apps-screen-recorder"
+      ],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "screenshot"
+      }
+    },
+    {
+      "id": "desktop-shortcut-process-manager",
+      "title": "Process manager shortcut",
+      "description": "Launch the Trinity panel’s process manager with Ctrl+Shift+Escape.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Open KSysGuard with Ctrl+Shift+Escape.",
+      "details": "Runs the same KSysGuard command as Launch Process Manager on the Trinity panel.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "process-manager"
+      }
+    },
+    {
+      "id": "desktop-super-menu",
+      "title": "Tap Super to open the menu",
+      "description": "Open the Trinity menu when Left Super is tapped on its own.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Tap Left Super for the menu and hold it for keyboard shortcuts.",
+      "details": "Uses xcape in your Trinity X11 session and starts it at sign-in. Other menu shortcuts stay available.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-super-menu"
+      }
+    },
+    {
       "id": "desktop-shortcut-copyq",
       "title": "CopyQ shortcut",
       "description": "Open the CopyQ main window with Super+V.",
@@ -1676,10 +2418,11 @@
       "risk": "Low",
       "current": "",
       "desired": "Open the CopyQ main window with Super+V.",
-      "details": "Registers the shortcut with Trinity Input Actions.",
+      "details": "Registers the shortcut with Trinity Input Actions, starts the CopyQ server when needed, and keeps its window open if another app has focus.",
       "requires_admin": false,
       "dependencies": [
-        "apps-copyq"
+        "applications-copyq-startup",
+        "desktop-super-menu"
       ],
       "operation": {
         "kind": "trinity-shortcut",
@@ -1698,7 +2441,8 @@
       "details": "Registers the shortcut with Trinity Input Actions.",
       "requires_admin": false,
       "dependencies": [
-        "flatpak-it-mijorus-smile"
+        "flatpak-it-mijorus-smile",
+        "desktop-super-menu"
       ],
       "operation": {
         "kind": "trinity-shortcut",
@@ -1708,15 +2452,17 @@
     {
       "id": "desktop-shortcut-browser",
       "title": "Default browser shortcut",
-      "description": "Open the current default browser with Super+B.",
+      "description": "Open a tab in the current default browser with Super+B.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Open the current default browser with Super+B.",
-      "details": "Registers the shortcut with Trinity Input Actions.",
+      "desired": "Open a new tab in the default browser's most recently active window where supported.",
+      "details": "Opens a blank tab in Vivaldi and Chromium, or a new-tab page in Firefox.",
       "requires_admin": false,
-      "dependencies": [],
+      "dependencies": [
+        "desktop-super-menu"
+      ],
       "operation": {
         "kind": "trinity-shortcut",
         "action": "browser"
@@ -1725,15 +2471,18 @@
     {
       "id": "desktop-shortcut-system",
       "title": "System folder shortcut",
-      "description": "Open system:/ with Super+E.",
+      "description": "Open Computer in Nautilus with Super+E.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Open system:/ with Super+E.",
-      "details": "Registers the shortcut with Trinity Input Actions.",
+      "desired": "Open Computer in a new tab of the most recently active Nautilus window, or open a window if needed.",
+      "details": "Registers Super+E with Trinity Input Actions and opens computer:/// with standard user access.",
       "requires_admin": false,
-      "dependencies": [],
+      "dependencies": [
+        "desktop-super-menu",
+        "files-nautilus-explorer"
+      ],
       "operation": {
         "kind": "trinity-shortcut",
         "action": "system"
@@ -1742,15 +2491,17 @@
     {
       "id": "desktop-shortcut-terminal",
       "title": "Default terminal shortcut",
-      "description": "Open the current default terminal with Super+T.",
+      "description": "Open a terminal tab with Super+T.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Open the current default terminal with Super+T.",
-      "details": "Registers the shortcut with Trinity Input Actions.",
+      "desired": "Open a tab in the most recently active GNOME Console window, or open the current default terminal.",
+      "details": "Uses the selected Trinity terminal. GNOME Console uses its native New Tab action.",
       "requires_admin": false,
-      "dependencies": [],
+      "dependencies": [
+        "desktop-super-menu"
+      ],
       "operation": {
         "kind": "trinity-shortcut",
         "action": "terminal"
@@ -1768,11 +2519,28 @@
       "details": "Super+minus zeros brightness, contrast, and RGB gains where supported. Super+plus restores their reported maximum with contrast at 75%.",
       "requires_admin": false,
       "dependencies": [
-        "system-monitor-controls"
+        "system-monitor-controls",
+        "desktop-super-menu"
       ],
       "operation": {
         "kind": "trinity-shortcut",
         "action": "monitor"
+      }
+    },
+    {
+      "id": "desktop-menu-deduplicate",
+      "title": "Remove duplicate application menu entries",
+      "description": "Show the newest application launcher for each repeated command.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Hide older launchers for duplicate commands.",
+      "details": "Compares launcher commands, including their arguments. Older copies are hidden from the application menu for your account and remain available as file handlers.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "menu-duplicates"
       }
     }
   ]

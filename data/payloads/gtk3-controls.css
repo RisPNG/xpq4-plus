@@ -1,0 +1,9 @@
+scrollbar {
+    -GtkScrollbar-has-backward-stepper: true;
+    -GtkScrollbar-has-forward-stepper: true;
+}
+
+progressbar > text {
+    color: transparent;
+    text-shadow: none;
+}

@@ -99,6 +99,28 @@ class DDCMonitorCommands:
 
 
 class HelperScriptTest(unittest.TestCase):
+    def test_print_screen_launches_only_the_selected_capture_tool(self):
+        for status, response, expected in (
+            (0, "Screenshot\n",
+             ["/usr/bin/gnome-screenshot", "--interactive"]),
+            (0, "Screen recording\n",
+             ["/usr/bin/simplescreenrecorder"]),
+            (1, "", None),
+        ):
+            with self.subTest(choice=response), \
+                    patch.object(shortcut.os, "access", return_value=True), \
+                    patch.object(shortcut.subprocess, "Popen") as menu, \
+                    patch.object(shortcut.os, "execv") as launch:
+                chooser = menu.return_value.__enter__.return_value
+                chooser.wait.return_value = status
+                chooser.stdout = io.StringIO(response)
+                shortcut.capture()
+                self.assertEqual(menu.call_args.args[0][0], "/opt/trinity/bin/kdialog")
+                if expected is None:
+                    launch.assert_not_called()
+                else:
+                    launch.assert_called_once_with(expected[0], expected)
+
     def test_console_shortcut_uses_native_tab_action_with_activation_context(self):
         with patch.dict(os.environ, {"XDG_ACTIVATION_TOKEN": "test-token",
                                      "DESKTOP_STARTUP_ID": "test-startup"}, clear=True), \
@@ -119,6 +141,25 @@ class HelperScriptTest(unittest.TestCase):
             shortcut.terminal()
         self.assertIn("TerminalApplication", read.call_args.args[0])
         launch.assert_called_once_with(["/opt/trinity/bin/konsole", "--noclose"])
+
+    def test_browser_shortcut_launches_the_account_tab_launcher_directly(self):
+        application = MagicMock()
+        application.get_executable.return_value = "/usr/bin/python3"
+        application.get_commandline.return_value = (
+            '/usr/bin/python3 "/home/test/User Data/winq4/helpers/trinity-shortcut-helper" '
+            'browser-tab /usr/bin/vivaldi-stable -- %U'
+        )
+        with patch.dict(os.environ, {"DESKTOP_STARTUP_ID": "test-startup"}, clear=True), \
+                patch.object(shortcut.subprocess, "check_output", return_value="vivaldi-stable.desktop\n"), \
+                patch.object(shortcut.Gio.DesktopAppInfo, "new", return_value=application), \
+                patch.object(shortcut.subprocess, "Popen") as fallback:
+            shortcut.browser()
+        fallback.assert_not_called()
+        application.launch_uris.assert_not_called()
+        application.launch.assert_called_once()
+        files, context = application.launch.call_args.args
+        self.assertEqual(files, [])
+        self.assertIn("DESKTOP_STARTUP_ID=test-startup", context.get_environment())
 
     def test_brightness_zero_updates_every_control_and_unique_monitor(self):
         controls = {code: 100 for code in ("10", "12", "16", "18", "1a")}

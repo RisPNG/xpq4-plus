@@ -118,25 +118,29 @@
           </object>
         </child>
         <child>
-          <object class="GtkScrolledWindow" id="output_scroller">
+          <object class="GtkGrid" id="output_scroll_pane">
             <property name="visible">True</property>
-            <property name="vexpand">True</property>
-            <property name="shadow-type">in</property>
-            <property name="hscrollbar-policy">never</property>
-            <property name="vscrollbar-policy">always</property>
-            <property name="overlay-scrolling">False</property>
-            <property name="min-content-height">48</property>
             <child>
-              <object class="GtkTextView" id="output_view">
+              <object class="GtkScrolledWindow" id="output_scroller">
                 <property name="visible">True</property>
-                <property name="editable">False</property>
-                <property name="cursor-visible">False</property>
-                <property name="monospace">True</property>
-                <property name="wrap-mode">word-char</property>
-                <property name="left-margin">8</property>
-                <property name="right-margin">8</property>
-                <property name="top-margin">8</property>
-                <property name="bottom-margin">8</property>
+                <property name="hexpand">True</property>
+                <property name="vexpand">True</property>
+                <property name="shadow-type">in</property>
+                <property name="hscrollbar-policy">never</property>
+                <property name="min-content-height">48</property>
+                <child>
+                  <object class="GtkTextView" id="output_view">
+                    <property name="visible">True</property>
+                    <property name="editable">False</property>
+                    <property name="cursor-visible">False</property>
+                    <property name="monospace">True</property>
+                    <property name="wrap-mode">word-char</property>
+                    <property name="left-margin">8</property>
+                    <property name="right-margin">8</property>
+                    <property name="top-margin">8</property>
+                    <property name="bottom-margin">8</property>
+                  </object>
+                </child>
               </object>
             </child>
           </object>
@@ -144,27 +148,33 @@
       </object>
     </child>
     <child>
-      <object class="GtkScrolledWindow" id="scroller">
+      <object class="GtkGrid" id="changes_scroll_pane">
         <property name="visible">True</property>
         <property name="no-show-all">True</property>
-        <property name="hscrollbar-policy">never</property>
-        <property name="vexpand">True</property>
         <property name="margin">12</property>
         <child>
-          <object class="GtkViewport">
+          <object class="GtkScrolledWindow" id="scroller">
             <property name="visible">True</property>
-            <property name="shadow-type">none</property>
+            <property name="hexpand">True</property>
+            <property name="vexpand">True</property>
+            <property name="hscrollbar-policy">never</property>
             <child>
-              <object class="GtkFrame">
+              <object class="GtkViewport">
                 <property name="visible">True</property>
-                <property name="label" translatable="yes">Changes to apply</property>
-                <property name="shadow-type">in</property>
+                <property name="shadow-type">none</property>
                 <child>
-                  <object class="GtkBox" id="changes_group">
+                  <object class="GtkFrame">
                     <property name="visible">True</property>
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">6</property>
-                    <property name="margin">8</property>
+                    <property name="label" translatable="yes">Changes to apply</property>
+                    <property name="shadow-type">in</property>
+                    <child>
+                      <object class="GtkBox" id="changes_group">
+                        <property name="visible">True</property>
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">6</property>
+                        <property name="margin">8</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>
@@ -182,22 +192,28 @@
         <property name="margin-end">12</property>
         <property name="margin-bottom">12</property>
         <child>
-          <object class="GtkScrolledWindow" id="results_scroller">
+          <object class="GtkGrid" id="results_scroll_pane">
             <property name="visible">True</property>
-            <property name="hscrollbar-policy">never</property>
-            <property name="min-content-height">36</property>
-            <property name="max-content-height">100</property>
-            <property name="propagate-natural-height">True</property>
             <child>
-              <object class="GtkViewport">
+              <object class="GtkScrolledWindow" id="results_scroller">
                 <property name="visible">True</property>
-                <property name="shadow-type">none</property>
+                <property name="hexpand">True</property>
+                <property name="hscrollbar-policy">never</property>
+                <property name="min-content-height">36</property>
+                <property name="max-content-height">100</property>
+                <property name="propagate-natural-height">True</property>
                 <child>
-                  <object class="GtkBox" id="results_group">
+                  <object class="GtkViewport">
                     <property name="visible">True</property>
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">8</property>
-                    <property name="margin">8</property>
+                    <property name="shadow-type">none</property>
+                    <child>
+                      <object class="GtkBox" id="results_group">
+                        <property name="visible">True</property>
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">8</property>
+                        <property name="margin">8</property>
+                      </object>
+                    </child>
                   </object>
                 </child>
               </object>

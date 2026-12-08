@@ -4,17 +4,20 @@ namespace WinQ4 {
         [GtkChild] private unowned Gtk.Label heading;
         [GtkChild] private unowned Gtk.Label summary_label;
         [GtkChild] private unowned Gtk.Label approval_label;
+        [GtkChild] private unowned Gtk.Grid changes_scroll_pane;
         [GtkChild] private unowned Gtk.Box changes_group;
+        [GtkChild] private unowned Gtk.ScrolledWindow scroller;
         [GtkChild] private unowned Gtk.Frame results_frame;
+        [GtkChild] private unowned Gtk.Grid results_scroll_pane;
         [GtkChild] private unowned Gtk.Box results_group;
         [GtkChild] private unowned Gtk.ScrolledWindow results_scroller;
-        [GtkChild] private unowned Gtk.ScrolledWindow scroller;
         [GtkChild] private unowned Gtk.Box progress_box;
         [GtkChild] private unowned Gtk.Label current_label;
         [GtkChild] private unowned Gtk.Label progress_label;
         [GtkChild] private unowned Gtk.Stack progress_display;
         [GtkChild] private unowned Gtk.ProgressBar progress_bar;
         [GtkChild] private unowned Gtk.Label stop_label;
+        [GtkChild] private unowned Gtk.Grid output_scroll_pane;
         [GtkChild] private unowned Gtk.ScrolledWindow output_scroller;
         [GtkChild] private unowned Gtk.TextView output_view;
         [GtkChild] private unowned Gtk.Button back_button;
@@ -40,17 +43,23 @@ namespace WinQ4 {
         private bool has_started;
         private double output_scroll_end;
         private uint output_scroll_idle;
+        private TrinityScrollbars changes_scrollbars;
+        private TrinityScrollbars output_scrollbars;
+        private TrinityScrollbars results_scrollbars;
         private TrinityControl? trinity_progress;
 
         public ReviewPage (Catalogue catalogue) {
             Object (catalogue: catalogue);
             session = new SetupSession ();
             output_view.get_accessible ().set_name (_("Operation output"));
-            output_scroller.get_vadjustment ().changed.connect (() => {
-                var scrollbar = output_scroller.get_vadjustment ();
+            var scrollbar = output_scroller.get_vadjustment ();
+            scrollbar.changed.connect (() => {
                 follow_output ();
                 output_scroll_end = scrollbar.upper - scrollbar.page_size;
             });
+            changes_scrollbars = new TrinityScrollbars (changes_scroll_pane, scroller);
+            output_scrollbars = new TrinityScrollbars (output_scroll_pane, output_scroller);
+            results_scrollbars = new TrinityScrollbars (results_scroll_pane, results_scroller);
             destroy.connect (() => {
                 close_trinity_progress ();
                 if (output_scroll_idle != 0)
@@ -113,7 +122,7 @@ namespace WinQ4 {
             heading.label = _("Review changes");
             summary_label.label = plan.summary;
             approval_label.visible = plan.requires_admin;
-            scroller.visible = true;
+            changes_scroll_pane.visible = true;
             results_frame.visible = false;
             progress_box.visible = false;
             stop_label.visible = false;
@@ -168,7 +177,7 @@ namespace WinQ4 {
             if (plan == null || running || has_started)
                 return;
             has_started = true;
-            scroller.visible = false;
+            changes_scroll_pane.visible = false;
             progress_box.visible = true;
             open_trinity_progress ();
             approval_label.visible = false;
@@ -294,14 +303,14 @@ namespace WinQ4 {
         }
 
         private void follow_output () {
-            if (output_scroll_idle != 0 || output_scroller.get_vadjustment ().value < output_scroll_end - 1)
+            var scrollbar = output_scroller.get_vadjustment ();
+            if (output_scroll_idle != 0 || scrollbar.value < output_scroll_end - output_view.bottom_margin - 1)
                 return;
             output_scroll_idle = Idle.add (() => {
                 output_scroll_idle = 0;
-                var scrollbar = output_scroller.get_vadjustment ();
                 scrollbar.value = scrollbar.upper - scrollbar.page_size;
                 return Source.REMOVE;
-            });
+            }, Priority.HIGH_IDLE);
         }
     }
 }

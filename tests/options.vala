@@ -76,9 +76,9 @@ private void inspect_option (Option option) {
     loop.run ();
 }
 
-private void apply_option (Option option) {
+private void apply_option (Option option, PlanAction action = PlanAction.APPLY) {
     var loop = new MainLoop ();
-    option.perform.begin (PlanAction.APPLY, null, (object, result) => {
+    option.perform.begin (action, null, (object, result) => {
         try {
             option.perform.end (result);
         } catch (Error error) {
@@ -250,6 +250,178 @@ int main (string[] arguments) {
         }
     });
 
+    Test.add_func ("/options/xpq4-panel-removes-only-the-bundled-buttons", () => {
+        if (!FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) ||
+            !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE)) {
+            Test.skip ("Trinity configuration tools are unavailable.");
+            return;
+        }
+        var display = Environment.get_variable ("DISPLAY");
+        var dcop = Environment.get_variable ("DCOPSERVER");
+        try {
+            Environment.set_variable ("TDE_FULL_SESSION", "true", true);
+            Environment.set_variable ("DISPLAY", ":65430", true);
+            Environment.set_variable ("DCOPSERVER", "local/winq4-fixture:" + workspace + "/no-dcop-server", true);
+            var directory = workspace + "/trinity/share/config";
+            DirUtils.create_with_parents (directory, 0700);
+            var path = directory + "/kickerrc";
+            var original = """
+                [General]
+                Applets2=KMenuButton_1,DesktopButton_1,ServiceButton_1,ServiceButton_7,DesktopButton_3,Applet_1
+                Locked=true
+                [DesktopButton_1]
+                FreeSpace2=0.0103896
+                [DesktopButton_3]
+                FreeSpace2=0.1
+                [ServiceButton_1]
+                DesktopFile[$e]=/opt/trinity/share/applications/tde/konqbrowser.desktop
+                StorageId[$e]=tde-konqbrowser.desktop
+                [ServiceButton_7]
+                DesktopFile[$e]=/opt/trinity/share/applications/tde/konqbrowser.desktop
+                StorageId[$e]=tde-konqbrowser.desktop
+                [Applet_1]
+                DesktopFile[$e]=taskbarapplet.desktop
+                [KMenu]
+                CustomIcon=q4oslogo
+                """;
+            FileUtils.set_contents (path, original);
+            var option = catalogue_option ("desktop-xpq4-panel-cleanup");
+            assert (option.dependencies.length == 0);
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            string panel;
+            FileUtils.get_contents (path, out panel);
+            assert (panel.contains ("Applets2=KMenuButton_1,ServiceButton_7,DesktopButton_3,Applet_1\n"));
+            assert (panel.contains ("Locked=true\n"));
+            assert (panel.contains ("CustomIcon=q4oslogo\n"));
+            assert (panel.contains ("DesktopFile[$e]=taskbarapplet.desktop\n"));
+
+            var backups = File.new_for_path (workspace + "/state/winq4/backups/desktop-xpq4-panel-cleanup");
+            var entries = backups.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NONE);
+            var backup = entries.next_file ();
+            assert (backup != null);
+            string saved;
+            FileUtils.get_contents (backups.get_child (backup.get_name ()).get_child ("kickerrc").get_path (), out saved);
+            assert_cmpstr (saved, CompareOperator.EQ, original);
+            assert (entries.next_file () == null);
+
+            apply_option (option);
+            string unchanged;
+            FileUtils.get_contents (path, out unchanged);
+            assert_cmpstr (unchanged, CompareOperator.EQ, panel);
+
+            var custom = original.replace ("DesktopFile[$e]=/opt/trinity/share/applications/tde/konqbrowser.desktop",
+                "DesktopFile[$e]=/home/fixture/another-konqueror.desktop");
+            FileUtils.set_contents (path, custom);
+            apply_option (option);
+            FileUtils.get_contents (path, out panel);
+            assert (panel.contains ("Applets2=KMenuButton_1,ServiceButton_1,ServiceButton_7,DesktopButton_3,Applet_1\n"));
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            Environment.unset_variable ("TDE_FULL_SESSION");
+            if (display == null)
+                Environment.unset_variable ("DISPLAY");
+            else
+                Environment.set_variable ("DISPLAY", display, true);
+            if (dcop == null)
+                Environment.unset_variable ("DCOPSERVER");
+            else
+                Environment.set_variable ("DCOPSERVER", dcop, true);
+            FileUtils.remove (workspace + "/trinity/share/config/kickerrc");
+        }
+    });
+
+    Test.add_func ("/options/super-menu-requires-trinity-session", () => {
+        try {
+            var option = catalogue_option ("desktop-super-menu");
+            inspect_option (option);
+            assert (option.state == OptionState.UNAVAILABLE);
+            assert (!FileUtils.test (workspace + "/config/autostart/com.rispeng.WinQ4.SuperMenu.desktop", FileTest.EXISTS));
+            assert (!FileUtils.test (workspace + "/data/winq4/helpers/super-menu", FileTest.EXISTS));
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/super-shortcuts-include-menu-setup", () => {
+        try {
+            var bytes = resources_lookup_data ("/com/rispeng/WinQ4/catalogue.json", ResourceLookupFlags.NONE);
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            var definitions = parser.get_root ().get_object ().get_array_member ("options");
+            bool has_shortcuts = false;
+            foreach (var node in definitions.get_elements ()) {
+                var definition = node.get_object ();
+                var operation = definition.get_object_member ("operation");
+                if (operation.get_string_member ("kind") != "trinity-shortcut")
+                    continue;
+                has_shortcuts = true;
+                bool includes_menu = false;
+                bool includes_screenshot = false;
+                bool includes_recorder = false;
+                foreach (var dependency in definition.get_array_member ("dependencies").get_elements ()) {
+                    if (dependency.get_string () == "desktop-super-menu")
+                        includes_menu = true;
+                    if (dependency.get_string () == "apps-gnome-screenshot")
+                        includes_screenshot = true;
+                    if (dependency.get_string () == "apps-screen-recorder")
+                        includes_recorder = true;
+                }
+                Test.message (definition.get_string_member ("id"));
+                var action = operation.get_string_member ("action");
+                assert (includes_menu == (action != "screenshot" && action != "process-manager"));
+                if (action == "screenshot")
+                    assert (includes_screenshot && includes_recorder);
+            }
+            assert (has_shortcuts);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/menu-keeps-the-newest-matching-command", () => {
+        try {
+            var local = workspace + "/data/applications";
+            var system = workspace + "/system-high/applications";
+            DirUtils.create_with_parents (local, 0700);
+            DirUtils.create_with_parents (system, 0700);
+            var desktop = "[Desktop Entry]\nType=Application\nName=WinQ4 menu fixture\nCategories=Utility;\n";
+            var older = system + "/winq4-fixture-older.desktop";
+            FileUtils.set_contents (older, desktop + "Exec=/usr/bin/true --winq4-test %U\nMimeType=image/jpeg;\n");
+            var time = new FileInfo ();
+            time.set_modification_date_time (new DateTime.now_utc ().add_days (-2));
+            File.new_for_path (older).set_attributes_from_info (time, FileQueryInfoFlags.NONE);
+            FileUtils.set_contents (local + "/winq4-fixture-newer.desktop",
+                desktop + "Exec=true --winq4-test %U\n");
+            FileUtils.set_contents (local + "/winq4-fixture-other.desktop",
+                desktop + "Exec=true --winq4-test %F\n");
+            var option = catalogue_option ("desktop-menu-deduplicate");
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            var entry = new KeyFile ();
+            entry.load_from_file (local + "/winq4-fixture-older.desktop", KeyFileFlags.NONE);
+            assert (entry.get_boolean ("Desktop Entry", "NoDisplay"));
+            assert_cmpstr (entry.get_string ("Desktop Entry", "MimeType"), CompareOperator.EQ, "image/jpeg;");
+            foreach (var filename in new string[] { older, local + "/winq4-fixture-newer.desktop",
+                                                   local + "/winq4-fixture-other.desktop" }) {
+                entry = new KeyFile ();
+                entry.load_from_file (filename, KeyFileFlags.NONE);
+                assert (!entry.has_key ("Desktop Entry", "NoDisplay"));
+            }
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
     Test.add_func ("/options/git-preserves-identity", () => {
         try {
             var path = workspace + "/.gitconfig";
@@ -335,6 +507,16 @@ int main (string[] arguments) {
             DirUtils.create_with_parents (launchers, 0700);
             foreach (var desktop in new string[] { "qview.desktop", "vivaldi-stable.desktop" })
                 FileUtils.set_contents (launchers + "/" + desktop, "[Desktop Entry]\nType=Application\nName=Default fixture\nExec=/bin/true %U\n");
+            var browser_executable = workspace + "/browser fixture";
+            FileUtils.set_contents (browser_executable, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n");
+            File.new_for_path (browser_executable).set_attribute_uint32 (FileAttribute.UNIX_MODE, 0700, FileQueryInfoFlags.NONE);
+            var browser_arguments = "\"" + browser_executable + "\" --profile-directory=Personal -- %U";
+            var old_browser_launcher = "\"" + Config.LIBEXEC_DIR + "/trinity-shortcut-helper\" browser-tab " + browser_arguments;
+            var browser_desktop = launchers + "/vivaldi-stable.desktop";
+            var browser_metadata = "[Desktop Entry]\nType=Application\nName=Vivaldi\nName[fr]=Navigateur Vivaldi\n";
+            FileUtils.set_contents (browser_desktop, browser_metadata + "Exec=" + old_browser_launcher + "\n");
+            FileUtils.set_contents (launchers + "/personal-browser.desktop",
+                "[Desktop Entry]\nType=Application\nName=Personal browser\nExec=/bin/true %U\n");
             var system_launchers = workspace + "/system-high/applications";
             DirUtils.create_with_parents (system_launchers, 0700);
             var system_mpv = "[Desktop Entry]\nType=Application\nName=mpv\nExec=/bin/true %U\nMimeType=audio/mpeg;video/mp4;\n";
@@ -351,6 +533,9 @@ int main (string[] arguments) {
                 [Default Applications]
                 text/plain=personal-editor.desktop;
                 audio/webm=old-audio.desktop;
+                text/html=vivaldi-stable.desktop;
+                x-scheme-handler/http=vivaldi-stable.desktop;
+                x-scheme-handler/https=vivaldi-stable.desktop;
                 [Added Associations]
                 video/mp4=other-video.desktop;
                 audio/mpeg=other-audio.desktop;
@@ -359,6 +544,17 @@ int main (string[] arguments) {
                 audio/mpeg=mpv.desktop;blocked-audio.desktop;
                 text/plain=blocked-editor.desktop;
                 """);
+            var xdg_settings = Environment.find_program_in_path ("xdg-settings");
+            var probe_environment = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+            probe_environment.setenv ("XDG_CURRENT_DESKTOP", "Trinity", true);
+            probe_environment.setenv ("XDG_CONFIG_DIRS", workspace + "/system-config", true);
+            probe_environment.setenv ("XDG_DATA_DIRS", workspace + "/system-high", true);
+            probe_environment.unsetenv ("BROWSER");
+            probe_environment.unsetenv ("DE");
+            string[] browser_check = { xdg_settings ?? "", "check", "default-web-browser", "vivaldi-stable.desktop" };
+            var browser_overrides = workspace + "/config/trinity-mimeapps.list";
+            FileUtils.set_contents (browser_overrides,
+                "[Default Applications]\ntext/html=personal-browser.desktop;\ntext/plain=personal-editor.desktop;\n");
             var trinity_config = workspace + "/trinity/share/config";
             DirUtils.create_with_parents (trinity_config, 0700);
             var native_path = trinity_config + "/profilerc";
@@ -407,6 +603,13 @@ int main (string[] arguments) {
                     }
                     apply_option (option);
                     assert (option.state == OptionState.MATCHING);
+                    if (id == "browsers-default") {
+                        FileUtils.set_contents (browser_desktop, browser_metadata + "Exec=/usr/bin/python3 " + old_browser_launcher + "\n");
+                        inspect_option (option);
+                        assert (option.state == OptionState.PARTIAL);
+                        apply_option (option);
+                        assert (option.state == OptionState.MATCHING);
+                    }
                 }
             }
             var associations = new KeyFile ();
@@ -419,6 +622,30 @@ int main (string[] arguments) {
                 assert_cmpstr (associations.get_string ("Default Applications", type), CompareOperator.EQ, "qview.desktop;");
             assert_cmpstr (associations.get_string ("Default Applications", "application/pdf"), CompareOperator.EQ, "org.gnome.Evince.desktop;");
             assert_cmpstr (associations.get_string ("Default Applications", "application/xhtml+xml"), CompareOperator.EQ, "vivaldi-stable.desktop;");
+            var launcher = new KeyFile ();
+            launcher.load_from_file (browser_desktop, KeyFileFlags.KEEP_TRANSLATIONS);
+            assert_cmpstr (launcher.get_string ("Desktop Entry", "Name[fr]"), CompareOperator.EQ, "Navigateur Vivaldi");
+            var account_helper = workspace + "/data/winq4/helpers/trinity-shortcut-helper";
+            assert (FileUtils.test (account_helper, FileTest.IS_EXECUTABLE));
+            var command = launcher.get_string ("Desktop Entry", "Exec");
+            assert_cmpstr (command, CompareOperator.EQ, "/usr/bin/python3 \"" + account_helper + "\" browser-tab " + browser_arguments);
+            var launch = new Subprocess.newv ({ "/usr/bin/python3", account_helper, "browser-tab",
+                browser_executable, "--profile-directory=Personal", "--" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
+            string launched;
+            launch.communicate_utf8 (null, null, out launched, null);
+            assert (launch.get_successful ());
+            assert_cmpstr (launched, CompareOperator.EQ, "--profile-directory=Personal\nabout:blank\n");
+            var trinity_associations = new KeyFile ();
+            trinity_associations.load_from_file (browser_overrides, KeyFileFlags.NONE);
+            assert_cmpstr (trinity_associations.get_string ("Default Applications", "text/html"), CompareOperator.EQ, "vivaldi-stable.desktop;");
+            assert_cmpstr (trinity_associations.get_string ("Default Applications", "text/plain"), CompareOperator.EQ, "personal-editor.desktop;");
+            if (xdg_settings != null) {
+                var probe = probe_environment.spawnv (browser_check);
+                string result;
+                probe.communicate_utf8 (null, null, out result, null);
+                assert (probe.get_successful ());
+                assert_cmpstr (result.strip (), CompareOperator.EQ, "yes");
+            }
             assert_cmpstr (associations.get_string ("Default Applications", "text/plain"), CompareOperator.EQ, "personal-editor.desktop;");
             assert_cmpstr (associations.get_string ("Added Associations", "video/mp4"), CompareOperator.EQ, "mpv.desktop;other-video.desktop;");
             assert_cmpstr (associations.get_string ("Added Associations", "audio/mpeg"), CompareOperator.EQ, "mpv.desktop;other-audio.desktop;");
@@ -470,6 +697,8 @@ int main (string[] arguments) {
             }
             foreach (var desktop in new string[] { "mpv.desktop", "qview.desktop", "vivaldi-stable.desktop" })
                 FileUtils.remove (launchers + "/" + desktop);
+            FileUtils.remove (launchers + "/personal-browser.desktop");
+            FileUtils.remove (browser_overrides);
             FileUtils.remove (system_launchers + "/mpv.desktop");
             FileUtils.remove (system_launchers + "/old-audio.desktop");
             FileUtils.remove (exported_pdf);
@@ -791,6 +1020,154 @@ int main (string[] arguments) {
 
 
 
+    Test.add_func ("/options/gtk-controls-preserve-existing-account-themes", () => {
+        try {
+            var gtk3 = workspace + "/config/gtk-3.0";
+            var gtk4 = workspace + "/config/gtk-4.0";
+            DirUtils.create_with_parents (gtk3, 0700);
+            DirUtils.create_with_parents (gtk4, 0700);
+            string gtk3_settings = "[Settings]\ngtk-theme-name=Q4OS02\n";
+            string gtk4_settings = "[Settings]\ngtk-theme-name=Adwaita\n";
+            string gtk3_css = "button { margin: 2px; }\n";
+            var gtk4_theme = workspace + "/gtk4-settings.ini";
+            FileUtils.set_contents (gtk3 + "/settings.ini", gtk3_settings);
+            FileUtils.set_contents (gtk4_theme, gtk4_settings);
+            File.new_for_path (gtk4 + "/settings.ini").make_symbolic_link (gtk4_theme);
+            FileUtils.set_contents (gtk3 + "/gtk.css", gtk3_css);
+            File.new_for_path (gtk4 + "/gtk.css").make_symbolic_link (gtk3 + "/gtk.css");
+
+            var option = catalogue_option ("appearance-gtk-controls");
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            var settings = new KeyFile ();
+            settings.load_from_file (gtk3 + "/settings.ini", KeyFileFlags.NONE);
+            assert_cmpstr (settings.get_string ("Settings", "gtk-theme-name"), CompareOperator.EQ, "Q4OS02");
+            assert (!settings.get_boolean ("Settings", "gtk-overlay-scrolling"));
+            settings.load_from_file (gtk4 + "/settings.ini", KeyFileFlags.NONE);
+            assert_cmpstr (settings.get_string ("Settings", "gtk-theme-name"), CompareOperator.EQ, "Adwaita");
+            assert (!settings.get_boolean ("Settings", "gtk-overlay-scrolling"));
+            string updated;
+            FileUtils.get_contents (gtk3 + "/gtk.css", out updated);
+            assert (updated.has_prefix (gtk3_css) && updated.contains ("-GtkScrollbar-has-backward-stepper"));
+            FileUtils.get_contents (gtk4 + "/gtk.css", out updated);
+            assert (updated.has_prefix (gtk3_css) && updated.contains ("progressbar > text"));
+            assert (!updated.contains ("-GtkScrollbar"));
+            FileUtils.get_contents (gtk4_theme, out updated);
+            assert_cmpstr (updated, CompareOperator.EQ, gtk4_settings);
+
+            var backups = File.new_for_path (workspace + "/state/winq4/backups/appearance-gtk-controls");
+            var generations = backups.enumerate_children (FileAttribute.STANDARD_NAME, FileQueryInfoFlags.NONE);
+            var generation = generations.next_file ();
+            assert (generation != null);
+            var saved = backups.get_child (generation.get_name ()).get_path ();
+            FileUtils.get_contents (saved + "/settings.ini", out updated);
+            assert_cmpstr (updated, CompareOperator.EQ, gtk3_settings);
+            assert_cmpstr (FileUtils.read_link (saved + "/gtk-4.0-settings.ini"), CompareOperator.EQ, gtk4_theme);
+            FileUtils.get_contents (saved + "/gtk.css", out updated);
+            assert_cmpstr (updated, CompareOperator.EQ, gtk3_css);
+            assert_cmpstr (FileUtils.read_link (saved + "/gtk-4.0-gtk.css"), CompareOperator.EQ, gtk3 + "/gtk.css");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/desktop-fonts-preserve-account-appearance", () => {
+        try {
+            var trinity = workspace + "/trinity/share/config";
+            var gtk3 = workspace + "/config/gtk-3.0";
+            DirUtils.create_with_parents (trinity, 0700);
+            DirUtils.create_with_parents (gtk3, 0700);
+            FileUtils.set_contents (trinity + "/kdesktoprc", "[ScreenSaver]\nTimeout=1800\n");
+            var tray_path = trinity + "/systemtray_panelappletrc";
+            var gtk2_path = workspace + "/.gtkrc-q4os";
+            FileUtils.set_contents (gtk2_path, "style \"user-font\"\n{\n  font_name=\"Tahoma\"\n}\ngtk-font-name=\"Tahoma 8\"\n");
+            string gtk3_original = "[Settings]\ngtk-theme-name=Q4OS02\ngtk-font-name=Tahoma 8\n";
+            var gtk3_target = workspace + "/shared-gtk-font.ini";
+            FileUtils.set_contents (gtk3_target, gtk3_original);
+            FileUtils.set_contents (gtk3 + "/settings_trinity.ini", gtk3_original);
+            var gtk3_settings = File.new_for_path (gtk3 + "/settings.ini");
+            if (gtk3_settings.query_exists ())
+                gtk3_settings.delete ();
+            gtk3_settings.make_symbolic_link (gtk3_target);
+
+            var option = catalogue_option ("appearance-desktop-fonts");
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            assert (!FileUtils.test (tray_path, FileTest.EXISTS));
+            FileUtils.set_contents (tray_path, "[Plain]\nForeground_Color=255,255,255\nFont=Tahoma,8,-1,5,50,0,0,0,0,0\n");
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+
+            var interface_font = "Atkinson Hyperlegible Next";
+            var fixed_font = "Monaspace Krypton NF";
+            string content;
+            FileUtils.get_contents (gtk2_path, out content);
+            assert (content.contains ("{\n  font_name=\"" + interface_font + "\"\n}"));
+            assert (content.contains ("gtk-font-name=\"" + interface_font + " 8\""));
+            FileUtils.get_contents (gtk3_target, out content);
+            assert_cmpstr (content, CompareOperator.EQ, gtk3_original);
+            var settings = new KeyFile ();
+            foreach (var filename in new string[] {gtk3_settings.get_path (), gtk3 + "/settings_trinity.ini"}) {
+                settings.load_from_file (filename, KeyFileFlags.NONE);
+                assert_cmpstr (settings.get_string ("Settings", "gtk-theme-name"), CompareOperator.EQ, "Q4OS02");
+                assert_cmpstr (settings.get_string ("Settings", "gtk-font-name"), CompareOperator.EQ, interface_font + " 8");
+            }
+            settings.load_from_file (trinity + "/kdeglobals", KeyFileFlags.NONE);
+            assert (settings.get_string ("General", "fixed").has_prefix (fixed_font + ",8,"));
+            assert (settings.get_string ("WM", "activeFont").has_prefix (interface_font + ",10,-1,5,75,"));
+            settings.load_from_file (trinity + "/kdesktoprc", KeyFileFlags.NONE);
+            assert (settings.get_string ("FMSettings", "StandardFont").has_prefix (interface_font + ",8,"));
+            assert_cmpint (settings.get_integer ("ScreenSaver", "Timeout"), CompareOperator.EQ, 1800);
+            settings.load_from_file (trinity + "/konsolerc", KeyFileFlags.NONE);
+            assert (settings.get_string ("Desktop Entry", "defaultfont").has_prefix (fixed_font + ",8,"));
+            settings.load_from_file (tray_path, KeyFileFlags.NONE);
+            foreach (var group in new string[] {"Plain", "Date"})
+                assert (settings.get_string (group, "Font").has_prefix (interface_font + ",8,"));
+            assert_cmpstr (settings.get_string ("Plain", "Foreground_Color"), CompareOperator.EQ, "255,255,255");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/system-dark-mode-reverts-to-light", () => {
+        var previous_schemas = Environment.get_variable ("GSETTINGS_SCHEMA_DIR");
+        try {
+            var directory = workspace + "/dark-mode-schemas";
+            compile_sandbox_schema (directory, """
+                <schemalist>
+                  <schema id="org.gnome.desktop.interface" path="/org/gnome/desktop/interface/">
+                    <key name="color-scheme" type="s"><default>'default'</default></key>
+                  </schema>
+                </schemalist>
+                """);
+            Environment.set_variable ("GSETTINGS_SCHEMA_DIR", directory, true);
+            var source = new SettingsSchemaSource.from_directory (directory, null, false);
+            var settings = new Settings.full (source.lookup ("org.gnome.desktop.interface", false), null, null);
+            var option = catalogue_option ("appearance-dark-mode");
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert_cmpstr (settings.get_string ("color-scheme"), CompareOperator.EQ, "prefer-dark");
+            assert (option.can_remove);
+            apply_option (option, PlanAction.REMOVE);
+            assert_cmpstr (settings.get_string ("color-scheme"), CompareOperator.EQ, "prefer-light");
+            assert (option.state == OptionState.DIFFERENT);
+            assert (!option.can_remove);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            if (previous_schemas != null)
+                Environment.set_variable ("GSETTINGS_SCHEMA_DIR", previous_schemas, true);
+            else
+                Environment.unset_variable ("GSETTINGS_SCHEMA_DIR");
+        }
+    });
+
     Test.add_func ("/options/firefox-clean-profile", () => {
         try {
             FileUtils.remove (workspace + "/.mozilla/firefox/profiles.ini");
@@ -899,6 +1276,10 @@ int main (string[] arguments) {
     });
 
     Test.add_func ("/options/vivaldi-preserves-personal-profile-and-launcher", () => {
+        if (Environment.find_program_in_path ("vivaldi-stable") == null || Posix.getuid () == 0) {
+            Test.skip ("Vivaldi's native profile settings require the browser and an unprivileged user.");
+            return;
+        }
         try {
             var directory = workspace + "/config/vivaldi";
             DirUtils.create_with_parents (directory + "/Default", 0700);
@@ -906,13 +1287,22 @@ int main (string[] arguments) {
             FileUtils.set_contents (directory + "/Default/Preferences", """
                 {"account_info":[{"test_signin_marker":"retained"}],"default_search_provider":{"guid":"personal-search"},
                  "default_search_provider_data":{"template_url_data":{"url":"https://search.example.test/"}},
-                 "vivaldi":{"dashboard":{"widgets":[{"personal_widget":true}]},
+                 "vivaldi":{"dashboard":{"enabled":true,"widgets":[{"personal_widget":true}]},
+                            "windows":{"use_native_decoration":false},
+                            "address_bar":{"inline_search":{"enabled":false}},
+                            "startpage":{"navigation_shorcuts":true},
                             "panels":{"elements":[{"id":"PersonalWebPanel","personal_panel":true},{"id":"PanelBookmarks","personal_marker":true}]},
                             "toolbars":{"navigation":["PersonalToolbarControl","Back"]},
                             "startup":{"first_seen_version":"personal-first","last_seen_version":"personal-last"}}}
                 """);
             FileUtils.set_contents (directory + "/Local State", "{\"profile\":{\"personal_identity\":true}}");
-            foreach (var name in new string[] { "Bookmarks", "History", "Login Data", "Cookies", "Extension State" })
+            FileUtils.set_contents (directory + "/Default/Bookmarks", """
+                {"roots":{"bookmark_bar":{"children":[{"id":"10","type":"folder","name":"My links",
+                  "meta_info":{"Speeddial":"true","Description":"Personal folder"},"children":[
+                    {"id":"11","type":"url","name":"Example","url":"https://bookmark.example.test/"}
+                  ]}]}}}
+                """);
+            foreach (var name in new string[] { "History", "Login Data", "Cookies", "Extension State" })
                 FileUtils.set_contents (directory + "/Default/" + name, "personal database sentinel");
             var launcher_path = workspace + "/data/applications/vivaldi-stable.desktop";
             FileUtils.set_contents (launcher_path, "[Desktop Entry]\nType=Application\nName=Personal Vivaldi\nExec=/usr/bin/vivaldi-stable --user-data-dir=\"/personal browser profile\" --profile-directory=Personal --enable-features=PersonalFeature %U\n");
@@ -925,18 +1315,33 @@ int main (string[] arguments) {
                     definition = node.get_object ();
             }
             assert (definition != null);
-            definition.get_object_member ("operation").remove_member ("required_programs");
             var option = new Option (definition);
+            var lock = File.new_for_path (directory + "/SingletonLock");
+            lock.make_symbolic_link ("test-active-profile");
+            inspect_option (option);
+            assert (option.state == OptionState.UNAVAILABLE);
+            lock.delete ();
             apply_option (option);
             assert (option.state == OptionState.MATCHING);
             var preferences = new Json.Parser ();
             preferences.load_from_file (directory + "/Default/Preferences");
             var current = preferences.get_root ().get_object ();
             assert (current.has_member ("account_info"));
-            assert_cmpstr (current.get_object_member ("default_search_provider").get_string_member ("guid"), CompareOperator.EQ, "personal-search");
-            assert_cmpstr (current.get_object_member ("default_search_provider_data").get_object_member ("template_url_data").get_string_member ("url"), CompareOperator.EQ, "https://search.example.test/");
+            var google = "485bf7d3-0215-45af-87dc-538868000001";
+            foreach (var key in new string[] { "guid", "guid_private", "guid_search_field", "guid_search_field_private", "guid_speeddials", "guid_speeddials_private", "guid_image" })
+                assert_cmpstr (current.get_object_member ("default_search_provider").get_string_member (key), CompareOperator.EQ, google);
             var vivaldi = current.get_object_member ("vivaldi");
-            assert_cmpuint (vivaldi.get_object_member ("dashboard").get_array_member ("widgets").get_length (), CompareOperator.EQ, 1);
+            assert (vivaldi.get_object_member ("windows").get_boolean_member ("use_native_decoration"));
+            assert (vivaldi.get_object_member ("address_bar").get_object_member ("inline_search").get_boolean_member ("enabled"));
+            assert (!vivaldi.get_object_member ("startpage").get_boolean_member ("navigation_shorcuts"));
+            assert (!vivaldi.get_object_member ("dashboard").get_boolean_member ("enabled"));
+            assert_cmpuint (vivaldi.get_object_member ("dashboard").get_array_member ("widgets").get_length (), CompareOperator.EQ, 0);
+            var bookmarks = new Json.Parser ();
+            bookmarks.load_from_file (directory + "/Default/Bookmarks");
+            var folder = bookmarks.get_root ().get_object ().get_object_member ("roots").get_object_member ("bookmark_bar").get_array_member ("children").get_object_element (0);
+            assert (!folder.get_object_member ("meta_info").has_member ("Speeddial"));
+            assert_cmpstr (folder.get_object_member ("meta_info").get_string_member ("Description"), CompareOperator.EQ, "Personal folder");
+            assert_cmpstr (folder.get_array_member ("children").get_object_element (0).get_string_member ("url"), CompareOperator.EQ, "https://bookmark.example.test/");
             bool panel_retained = false;
             bool panel_metadata_retained = false;
             foreach (var panel in vivaldi.get_object_member ("panels").get_array_member ("elements").get_elements ()) {
@@ -953,11 +1358,17 @@ int main (string[] arguments) {
             var launcher = new KeyFile ();
             launcher.load_from_file (launcher_path, KeyFileFlags.NONE);
             var command = launcher.get_string ("Desktop Entry", "Exec");
+            string[] launch_arguments;
+            Shell.parse_argv (command, out launch_arguments);
+            assert_cmpstr (launch_arguments[0], CompareOperator.EQ, "/usr/bin/python3");
+            assert_cmpstr (launch_arguments[1], CompareOperator.EQ, workspace + "/data/winq4/helpers/trinity-shortcut-helper");
+            assert_cmpstr (launch_arguments[2], CompareOperator.EQ, "browser-tab");
+            assert ("--" in launch_arguments && "%U" in launch_arguments);
             assert (command.contains ("--user-data-dir=\"/personal browser profile\""));
             assert (command.contains ("--profile-directory=Personal"));
             assert (command.contains ("--enable-features=PersonalFeature,VivaldiCssMods"));
             assert (command.contains ("--ozone-platform=x11"));
-            foreach (var name in new string[] { "Bookmarks", "History", "Login Data", "Cookies", "Extension State" }) {
+            foreach (var name in new string[] { "History", "Login Data", "Cookies", "Extension State" }) {
                 string content;
                 FileUtils.get_contents (directory + "/Default/" + name, out content);
                 assert_cmpstr (content, CompareOperator.EQ, "personal database sentinel");
@@ -969,6 +1380,118 @@ int main (string[] arguments) {
     });
 
 
+
+    Test.add_func ("/options/nautilus-activation-preserves-window-rules", () => {
+        try {
+            var bytes = resources_lookup_data ("/com/rispeng/WinQ4/catalogue.json", ResourceLookupFlags.NONE);
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            Option? option = null;
+            foreach (var node in parser.get_root ().get_object ().get_array_member ("options").get_elements ()) {
+                var definition = node.get_object ();
+                if (definition.get_string_member ("id") != "files-nautilus-explorer")
+                    continue;
+                var operation = definition.get_object_member ("operation");
+                var files = new Json.Array ();
+                foreach (var entry in operation.get_array_member ("files").get_elements ()) {
+                    if (entry.get_object ().get_string_member ("path") == "$TDE_CONFIG/twinrulesrc")
+                        files.add_element (entry.copy ());
+                }
+                assert_cmpuint (files.get_length (), CompareOperator.EQ, 1);
+                operation.remove_member ("required_applications");
+                operation.set_array_member ("files", files);
+                option = new Option (definition);
+                break;
+            }
+            assert (option != null);
+            var directory = workspace + "/trinity/share/config";
+            DirUtils.create_with_parents (directory, 0700);
+            var path = directory + "/twinrulesrc";
+            FileUtils.set_contents (path,
+                "# Existing window rules\n[General]\ncount=2\nfaq=0\nXftAntialias[$d]\n\n" +
+                "[1]\nDescription=User focus rule\nXftHintStyle[fr][$d]\nwmclass=example\nfsplevel=3\nfsplevelrule=2\n\n" +
+                "[2]\nDescription=User placement rule\nposition=20,40\npositionrule=2\n");
+
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            var rules = new KeyFile ();
+            string content;
+            FileUtils.get_contents (path, out content);
+            assert (content.contains ("faq=0\nXftAntialias[$d]\n"));
+            assert (content.contains ("[2]\nDescription=User focus rule\nXftHintStyle[fr][$d]\n"));
+            var parsed = content.replace ("XftAntialias[$d]\n", "").replace ("XftHintStyle[fr][$d]\n", "");
+            rules.load_from_data (parsed, parsed.length, KeyFileFlags.KEEP_COMMENTS);
+            assert_cmpint (rules.get_integer ("General", "count"), CompareOperator.EQ, 3);
+            assert_cmpint (rules.get_integer ("General", "faq"), CompareOperator.EQ, 0);
+            assert_cmpstr (rules.get_string ("1", "wmclass"), CompareOperator.EQ, "org.gnome.nautilus");
+            assert_cmpint (rules.get_integer ("1", "types"), CompareOperator.EQ, 1);
+            assert_cmpint (rules.get_integer ("1", "fsplevel"), CompareOperator.EQ, 0);
+            assert_cmpint (rules.get_integer ("2", "fsplevel"), CompareOperator.EQ, 3);
+            assert_cmpstr (rules.get_string ("3", "position"), CompareOperator.EQ, "20,40");
+            assert (rules.get_comment (null, null).contains ("Existing window rules"));
+
+            FileUtils.set_contents (path, content.replace ("fsplevel=0\n", "fsplevel=4\ntitle=Stale rule filter\ntitlematch=1\n"));
+            apply_option (option);
+            FileUtils.get_contents (path, out content);
+            assert (content.contains ("faq=0\nXftAntialias[$d]\n"));
+            assert (content.contains ("[2]\nDescription=User focus rule\nXftHintStyle[fr][$d]\n"));
+            parsed = content.replace ("XftAntialias[$d]\n", "").replace ("XftHintStyle[fr][$d]\n", "");
+            rules.load_from_data (parsed, parsed.length, KeyFileFlags.NONE);
+            assert_cmpint (rules.get_integer ("General", "count"), CompareOperator.EQ, 3);
+            assert_cmpint (rules.get_integer ("1", "fsplevel"), CompareOperator.EQ, 0);
+            assert (!rules.has_key ("1", "titlematch"));
+            assert_cmpstr (rules.get_string ("2", "wmclass"), CompareOperator.EQ, "example");
+            assert_cmpstr (rules.get_string ("3", "position"), CompareOperator.EQ, "20,40");
+
+            var malformed = content.replace ("XftAntialias[$d]\n", "XftAntialias[bad=locale][$d]\n");
+            FileUtils.set_contents (path, malformed);
+            inspect_option (option);
+            assert (option.state == OptionState.UNAVAILABLE);
+            FileUtils.get_contents (path, out content);
+            assert_cmpstr (content, CompareOperator.EQ, malformed);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/nautilus-sidebar-preserves-existing-bookmarks", () => {
+        try {
+            var documents = workspace + "/records/Customer #1";
+            var downloads = workspace + "/Incoming";
+            DirUtils.create_with_parents (documents, 0700);
+            DirUtils.create_with_parents (downloads, 0700);
+            FileUtils.set_contents (workspace + "/config/user-dirs.dirs", """
+                XDG_DOCUMENTS_DIR="$HOME/records/Customer #1"
+                XDG_DOWNLOAD_DIR="$HOME/Incoming"
+                XDG_MUSIC_DIR="$HOME/"
+                XDG_PICTURES_DIR="$HOME/NotCreated"
+                XDG_VIDEOS_DIR="$HOME/Incoming"
+                """);
+            var documents_uri = File.new_for_path (documents).get_uri ();
+            var downloads_uri = File.new_for_path (downloads).get_uri ();
+            var existing = documents_uri + " Work records\nsftp://files.example.org/team Team Files";
+            var path = workspace + "/config/gtk-3.0/bookmarks";
+            DirUtils.create_with_parents (Path.get_dirname (path), 0700);
+            FileUtils.set_contents (path, existing);
+
+            var option = catalogue_option ("files-nautilus-places");
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            string bookmarks;
+            FileUtils.get_contents (path, out bookmarks);
+            assert_cmpstr (bookmarks, CompareOperator.EQ, existing + "\n" + downloads_uri + "\ncomputer:/// Computer\n");
+
+            apply_option (option);
+            FileUtils.get_contents (path, out bookmarks);
+            assert_cmpstr (bookmarks, CompareOperator.EQ, existing + "\n" + downloads_uri + "\ncomputer:/// Computer\n");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
 
     Test.add_func ("/options/readonly-config-is-unavailable", () => {
         try {

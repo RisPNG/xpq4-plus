@@ -1,4 +1,6 @@
+#include <kipc.h>
 #include <qxembed.h>
+#include <tqapplication.h>
 #include <tdeapplication.h>
 #include <tdecmdlineargs.h>
 #include <tqprogressbar.h>
@@ -55,7 +57,7 @@ class ProgressBar : public TQProgressBar {
 
 public:
     explicit ProgressBar(ControlInput &input) : TQProgressBar(100) {
-        setCenterIndicator(true);
+        setPercentageVisible(false);
         setMinimumHeight(sizeHint().height());
         setProgress(0);
         connect(&input, TQ_SIGNAL(received(const char*, const char*)),
@@ -129,11 +131,14 @@ private slots:
             }
         }
 
+        const bool range_changed = adjustment.lower != minValue() || adjustment.upper != maxValue();
         blockSignals(true);
         setRange(adjustment.lower, adjustment.upper);
         setSteps(adjustment.step, adjustment.page);
         setValue(adjustment.value);
         blockSignals(false);
+        if (range_changed)
+            update();
     }
 
     void report_value(int value) {
@@ -153,6 +158,17 @@ private:
 int main(int argc, char **argv) {
     if (argc < 2 || argc > 4)
         return 1;
+
+    const std::string_view mode = argv[1];
+    if (argc == 2 && (mode == "--reload-shortcuts" || mode == "--reload-fonts")) {
+        int application_argc = 1;
+        TQApplication application(application_argc, argv);
+        if (mode == "--reload-fonts")
+            KIPC::sendMessageAll(KIPC::FontChanged);
+        else
+            KIPC::sendMessageAll(KIPC::SettingsChanged, TDEApplication::SETTINGS_SHORTCUTS);
+        return 0;
+    }
 
     const std::string_view axis = argc >= 3 ? argv[2] : "";
     if ((argc >= 3 && axis != "vertical" && axis != "horizontal") ||

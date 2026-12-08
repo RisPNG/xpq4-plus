@@ -26,8 +26,13 @@
   },
   "vivaldi": {
     "address_bar": {
+      "inline_search": {
+        "enabled": true
+      },
       "position": 0,
       "search": {
+        "allow_extension_override": false,
+        "keep_selected": false,
         "suggest_enabled": true
       },
       "show_qr_generator": true,
@@ -49,8 +54,8 @@
       "tab_bar": true
     },
     "dashboard": {
-      "columns": 4,
-      "enabled": true
+      "enabled": false,
+      "widgets": []
     },
     "downloads": {
       "start_automatically": true
@@ -152,7 +157,13 @@
       }
     },
     "startpage": {
-      "navigation": 2
+      "navigation": 2,
+      "navigation_shorcuts": false,
+      "speed_dial": {
+        "add_button_visible": false,
+        "game_button_show": false,
+        "tracker_suggestion_show": false
+      }
     },
     "status_bar": {
       "display": 0

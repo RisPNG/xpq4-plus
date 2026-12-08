@@ -1,0 +1,69 @@
+{
+  "actions": [
+    {
+      "id": "winq4-copy-details",
+      "type": "menu",
+      "label": "Copy details",
+      "sort": "manual",
+      "actions": [
+        {
+          "id": "winq4-copy-name",
+          "type": "command",
+          "label": "Copy name",
+          "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" copy-name %U",
+          "use_shell": false,
+          "use_v1_interpolation": false
+        },
+        {
+          "id": "winq4-copy-path",
+          "type": "command",
+          "label": "Copy path",
+          "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" copy-path %U",
+          "use_shell": false,
+          "use_v1_interpolation": false
+        },
+        {
+          "id": "winq4-copy-uri",
+          "type": "command",
+          "label": "Copy URI",
+          "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" copy-uri %U",
+          "use_shell": false,
+          "use_v1_interpolation": false
+        }
+      ]
+    },
+    {
+      "id": "winq4-open-terminal",
+      "type": "command",
+      "label": "Open in Terminal Tab",
+      "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" terminal %U",
+      "use_shell": false,
+      "use_v1_interpolation": false,
+      "show_if_true": "test -x /usr/bin/kgx && printf true",
+      "max_items": 1,
+      "filetypes": ["directory"]
+    },
+    {
+      "id": "winq4-execute-command",
+      "type": "command",
+      "label": "Execute command here",
+      "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" execute %U",
+      "use_shell": false,
+      "use_v1_interpolation": false,
+      "show_if_true": "test -x /usr/bin/kgx && printf true",
+      "max_items": 1,
+      "filetypes": ["directory"]
+    },
+    {
+      "id": "winq4-open-code",
+      "type": "command",
+      "label": "Open in Code",
+      "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" code %U",
+      "use_shell": false,
+      "use_v1_interpolation": false,
+      "show_if_true": "test -x /usr/bin/code && printf true",
+      "max_items": 1,
+      "filetypes": ["directory"]
+    }
+  ]
+}

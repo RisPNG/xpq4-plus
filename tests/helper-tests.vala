@@ -227,6 +227,48 @@ void time_sync_reports_competing_enabled_providers () {
     }
 }
 
+void wifi_reconnect_targets_saved_network_profiles () {
+    try {
+        string shared_manual = "91c29710-386c-4a4c-8c56-c980a74c190a";
+        string personal_manual = "a6b38908-3dd1-4d65-ad46-d0d928f0c810";
+        string already_automatic = "04e9c746-e42c-4b01-aefe-9f593c4563dc";
+        string hotspot = "65141f6a-a7e6-4764-a4ff-a65a92c4e6e6";
+        string other_user = "a9955696-1f28-49c1-bd42-72eb0abc982d";
+        string temporary = "54dca81a-c842-4541-821a-2adc81bf54aa";
+        string ethernet = "e8b64fb1-4466-40a3-9338-758b8332bbde";
+        uint saved;
+        var targets = WinQ4.PrivilegedChange.saved_wifi_reconnect_targets (
+            "alex", (arguments, report, require_success) => {
+                if ("UUID,TYPE,AUTOCONNECT,FILENAME" in arguments) {
+                    return "%s:802-11-wireless:no:/etc/NetworkManager/system-connections/Home:5GHz.nmconnection\n".printf (shared_manual) +
+                           "%s:802-11-wireless:no:/etc/NetworkManager/system-connections/Personal.nmconnection\n".printf (personal_manual) +
+                           "%s:802-11-wireless:yes:/etc/NetworkManager/system-connections/Office.nmconnection\n".printf (already_automatic) +
+                           "%s:802-11-wireless:no:/etc/NetworkManager/system-connections/Hotspot.nmconnection\n".printf (hotspot) +
+                           "%s:802-11-wireless:no:/etc/NetworkManager/system-connections/Other.nmconnection\n".printf (other_user) +
+                           "%s:802-11-wireless:no:/run/NetworkManager/system-connections/Temporary.nmconnection\n".printf (temporary) +
+                           "%s:802-3-ethernet:no:/etc/NetworkManager/system-connections/Ethernet.nmconnection\n".printf (ethernet);
+                }
+                var uuid = arguments[arguments.length - 1];
+                if (uuid == shared_manual)
+                    return "\n\n";
+                if (uuid == personal_manual)
+                    return "user:sam,user:alex:\ninfrastructure\n";
+                if (uuid == already_automatic)
+                    return "\ninfrastructure\n";
+                if (uuid == hotspot)
+                    return "\nap\n";
+                if (uuid == other_user)
+                    return "user:sam:\ninfrastructure\n";
+                throw new IOError.INVALID_ARGUMENT ("An ineligible profile was queried.");
+            }, out saved);
+        assert_cmpuint (saved, CompareOperator.EQ, 3);
+        assert_cmpint (targets.length, CompareOperator.EQ, 2);
+        assert (shared_manual in targets && personal_manual in targets);
+    } catch (Error error) {
+        critical ("%s", error.message);
+    }
+}
+
 int main (string[] arguments) {
     Test.init (ref arguments);
     Test.add_func ("/helper/rejects-untrusted-identifiers", rejects_untrusted_identifiers);
@@ -241,5 +283,6 @@ int main (string[] arguments) {
     Test.add_func ("/helper/boot-oneshot-requires-enablement-without-running", boot_oneshot_requires_enablement_without_running_immediately);
     Test.add_func ("/helper/time-sync-preserves-active-provider", time_sync_preserves_the_active_provider_while_the_clock_waits);
     Test.add_func ("/helper/time-sync-reports-competing-providers", time_sync_reports_competing_enabled_providers);
+    Test.add_func ("/helper/wifi-reconnect-targets-saved-network-profiles", wifi_reconnect_targets_saved_network_profiles);
     return Test.run ();
 }

@@ -1,6 +1,7 @@
 user_pref("app.shield.optoutstudies.enabled", false);
 user_pref("browser.contentblocking.category", "standard");
 user_pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
+user_pref("browser.link.open_newwindow.override.external", 3);
 user_pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 user_pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);

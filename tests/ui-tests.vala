@@ -88,15 +88,20 @@ private int row_action_glyph (Gtk.TreeView tree, Gtk.CellRenderer renderer, stri
     var path = new Gtk.TreePath.from_string (row);
     Gtk.TreeIter iter;
     assert (tree.model.get_iter (out iter, path));
-    int glyph_column = tree.get_column (0).get_area ().attribute_get_column (renderer, "glyph");
-    Value glyph;
-    tree.model.get_value (iter, glyph_column, out glyph);
-    return glyph.get_enum ();
+    tree.get_column (0).cell_set_cell_data (tree.model, iter, tree.model.iter_has_child (iter), tree.is_row_expanded (path));
+    int glyph;
+    renderer.get ("glyph", out glyph);
+    return glyph;
 }
 
 private void branch_selection () {
     try {
         var catalogue = fixture_catalogue ();
+        var appearance_choice = settings_option ("appearance-display", "appearance", """
+          [{"schema":"com.rispeng.WinQ4","key":"window-maximised","value":"true"}]
+        """);
+        catalogue.options.append (appearance_choice);
+        detect_options (catalogue);
         var window = new WinQ4.Window (application, catalogue);
         var tree = (Gtk.TreeView) window.get_template_child (typeof (WinQ4.Window), "option_tree");
         var reset = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "reset_button");
@@ -105,11 +110,11 @@ private void branch_selection () {
         tree.expand_all ();
         assert (!tree.headers_visible);
         assert (tree.get_columns ().length () == 1);
-        assert (!((Gtk.ScrolledWindow) tree.get_parent ()).overlay_scrolling);
         var menu = choice_actions (tree, "0:0:0");
-        assert (menu_action (menu, INSTALL_FEATURE).sensitive);
+        var install_leaf = menu_action (menu, INSTALL_FEATURE);
+        assert (install_leaf.sensitive);
         assert (!menu_action (menu, INSTALL_BRANCH).sensitive);
-        menu.popdown ();
+        menu.activate_item (install_leaf, true);
         var column = tree.get_column (0);
         Gtk.CellRenderer? action_renderer = null;
         foreach (var renderer in column.get_cells ()) {
@@ -118,6 +123,26 @@ private void branch_selection () {
         }
         assert (action_renderer != null);
         int unavailable_glyph = row_action_glyph (tree, action_renderer, "0:1");
+        int individual_glyph = row_action_glyph (tree, action_renderer, "0:0:0");
+        assert (individual_glyph != unavailable_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0:0") == individual_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
+
+        for (int child = 0; child < 2; child++) {
+            string row = "0:1:%d".printf (child);
+            menu = choice_actions (tree, row);
+            assert (!menu_action (menu, INSTALL_BRANCH).sensitive);
+            install_leaf = menu_action (menu, INSTALL_FEATURE);
+            assert (install_leaf.sensitive);
+            menu.activate_item (install_leaf, true);
+            assert (row_action_glyph (tree, action_renderer, row) == individual_glyph);
+            if (child == 0)
+                assert (row_action_glyph (tree, action_renderer, "0:1") == individual_glyph);
+        }
+        int entire_glyph = row_action_glyph (tree, action_renderer, "0:1");
+        assert (entire_glyph != individual_glyph && entire_glyph != unavailable_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
+
         menu = choice_actions (tree, "0");
         Gtk.TreeIter root;
         assert (tree.model.get_iter_first (out root));
@@ -139,14 +164,12 @@ private void branch_selection () {
         assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (5)).action == WinQ4.PlanAction.APPLY);
-        assert (selected.label == "4 changes selected");
-        int individual_glyph = row_action_glyph (tree, action_renderer, "0:0:0");
-        assert (individual_glyph != unavailable_glyph);
+        assert (appearance_choice.action == WinQ4.PlanAction.APPLY);
+        assert (selected.label == "5 changes selected");
         assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
         assert (row_action_glyph (tree, action_renderer, "0:0") == individual_glyph);
         assert (tree.collapse_row (new Gtk.TreePath.from_string ("0:1")));
-        int entire_glyph = row_action_glyph (tree, action_renderer, "0:1");
-        assert (entire_glyph != individual_glyph && entire_glyph != unavailable_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0:1") == entire_glyph);
 
         menu = choice_actions (tree, "0:1");
         var exclude = menu_action (menu, EXCLUDE_FEATURE);
@@ -154,15 +177,35 @@ private void branch_selection () {
         menu.activate_item (exclude, true);
         assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.KEEP);
         assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
+        assert (appearance_choice.action == WinQ4.PlanAction.KEEP);
         assert (selected.label == "3 changes selected");
         assert (row_action_glyph (tree, action_renderer, "0:1") == unavailable_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
 
         assert (reset.sensitive);
         reset.clicked ();
         for (uint i = 0; i < catalogue.options.get_n_items (); i++)
             assert (((WinQ4.Option) catalogue.options.get_item (i)).action == WinQ4.PlanAction.KEEP);
         assert (!reset.sensitive);
+        assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
+
+        var settings = new GLib.Settings ("com.rispeng.WinQ4");
+        settings.set_int ("window-height", 999);
+        detect_options (catalogue);
+        assert (row_action_glyph (tree, action_renderer, "0:1") == individual_glyph);
+        assert (tree.expand_row (new Gtk.TreePath.from_string ("0:1"), false));
+        menu = choice_actions (tree, "0:1:1");
+        menu.activate_item (menu_action (menu, INSTALL_FEATURE), true);
+        assert (row_action_glyph (tree, action_renderer, "0:1") == entire_glyph);
+        settings.set_boolean ("window-maximised", true);
+        detect_options (catalogue);
+        assert (selected.label == "No changes selected");
+        assert (row_action_glyph (tree, action_renderer, "0:1") == entire_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0:1:0") == individual_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0:1:1") == individual_glyph);
         window.destroy ();
+        settings.reset ("window-height");
+        settings.reset ("window-maximised");
     } catch (GLib.Error error) {
         GLib.error ("UI branch selection test failed: %s", error.message);
     }
@@ -394,6 +437,7 @@ private void apply_and_verify () {
         var close = (Gtk.Button) review.get_template_child (typeof (WinQ4.ReviewPage), "close_button");
         var output_scroller = (Gtk.ScrolledWindow) review.get_template_child (typeof (WinQ4.ReviewPage), "output_scroller");
         var output = (Gtk.TextView) review.get_template_child (typeof (WinQ4.ReviewPage), "output_view");
+        assert (output_scroller.vscrollbar_policy == Gtk.PolicyType.ALWAYS);
         var results = (Gtk.Frame) review.get_template_child (typeof (WinQ4.ReviewPage), "results_frame");
         var window = new Gtk.Window (Gtk.WindowType.TOPLEVEL);
         window.set_default_size (640, 460);
@@ -426,7 +470,6 @@ private void apply_and_verify () {
                     scrollbar.value = scrollbar.lower;
                 if (burst == 3)
                     scrollbar.value = scrollbar.upper - scrollbar.page_size;
-                double previous_upper = scrollbar.upper;
                 option.output (output_batch.str);
                 int frames = 0;
                 output.add_tick_callback (() => ++frames < 2);
@@ -436,12 +479,12 @@ private void apply_and_verify () {
                 while (frames < 2)
                     GLib.MainContext.default ().iteration (true);
                 GLib.Source.remove (timeout);
-                if (burst < 4)
-                    assert (scrollbar.upper > previous_upper);
+                if (burst == 0)
+                    assert (scrollbar.upper > scrollbar.page_size);
                 if (burst == 2)
                     assert (scrollbar.value == scrollbar.lower);
                 else
-                    assert (scrollbar.value >= scrollbar.upper - scrollbar.page_size - 1);
+                    assert (scrollbar.value >= scrollbar.upper - scrollbar.page_size - output.bottom_margin - 1);
             }
             assert (!output.buffer.text.contains ("Checking desktop choice"));
         });
@@ -526,6 +569,9 @@ private void narrow_navigation () {
         window.present ();
         while (!allocated)
             GLib.MainContext.default ().iteration (true);
+        var feature_scroller = (Gtk.ScrolledWindow) window.get_template_child (typeof (WinQ4.Window), "feature_scroller");
+        assert (feature_scroller.vscrollbar_policy == Gtk.PolicyType.ALWAYS);
+        assert (feature_scroller.get_vscrollbar ().get_mapped ());
         var review = (Gtk.Button) window.get_template_child (typeof (WinQ4.Window), "review_button");
         assert (window.get_allocated_width () <= 360);
         int x;

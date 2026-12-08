@@ -1,6 +1,9 @@
 namespace WinQ4 {
     public class PrivilegedChange : Object {
         private const string RECOVERY_LIBEXEC = "/usr/local/libexec/winq4-recovery";
+        private const string[] ENGLISH_LOCALES = { "en_GB", "en_US" };
+        private const string LOCALE_GENERATION = "/etc/locale.gen";
+        private const string NMCLI = "/usr/bin/nmcli";
         private const string APT_SNAPSHOT_HOOK = "DPkg::Pre-Install-Pkgs { \"%s\"; };\nDPkg::Tools::Options::%s::Version \"2\";\n";
         private const string RECOVERY_START_UNIT = "[Unit]\nDescription=Initialise Timeshift scheduling\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nBefore=cron.service\n\n[Service]\nType=oneshot\nExecStart=%s\nRemainAfterExit=yes\n\n[Install]\nWantedBy=multi-user.target\n";
         private const string GRUB_SNAPSHOT_UNIT = "[Unit]\nDescription=Update GRUB Timeshift snapshot entries\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nConditionKernelCommandLine=!overlayroot=tmpfs:recurse=0\nAfter=winq4-recovery-start.service\n\n[Service]\nType=simple\nTimeoutStartSec=5min\nEnvironment=\"PATH=/usr/sbin:/usr/bin:/sbin:/bin\"\nEnvironmentFile=/etc/default/grub-btrfs/config\nExecStart=%s --syslog --timeshift-auto\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n";
@@ -32,6 +35,8 @@ namespace WinQ4 {
                     switch (id) {
                         case "system-zram":
                         case "system-timesync":
+                        case "system-wifi-autoconnect":
+                        case "system-en-locales":
                         case "system-monitor-controls":
                         case "system-passwordless-admin":
                         case "recovery-timeshift":
@@ -98,6 +103,15 @@ namespace WinQ4 {
                         plan.set_string_member ("state", time.get_string_member ("state"));
                         plan.set_string_member ("current", time.get_string_member ("current"));
                         plan.set_string_member ("details", time.get_string_member ("details"));
+                        break;
+                    case "system-wifi-autoconnect":
+                        services.add_string_element ("Enable NetworkManager autoconnect for saved Wi-Fi networks");
+                        break;
+                    case "system-en-locales":
+                        if (!FileUtils.test ("/usr/sbin/locale-gen", FileTest.IS_EXECUTABLE))
+                            packages.add_string_element ("locales");
+                        files.add_string_element (LOCALE_GENERATION);
+                        services.add_string_element ("Generate the British and American English UTF-8 locales");
                         break;
                     case "system-monitor-controls":
                         packages.add_string_element ("ddcutil");
@@ -258,6 +272,34 @@ namespace WinQ4 {
                     break;
                 case "system-timesync":
                     return time_synchronization_status (execute);
+                case "system-wifi-autoconnect":
+                    if (!FileUtils.test (NMCLI, FileTest.IS_EXECUTABLE) ||
+                        execute ({ NMCLI, "--wait", "10", "--get-values", "RUNNING", "general", "status" },
+                            false, false).strip () != "running") {
+                        result.set_string_member ("state", "unavailable");
+                        result.set_string_member ("current", "NetworkManager must be running to configure Wi-Fi profiles.");
+                        return result;
+                    }
+                    var user = Posix.geteuid () == 0 && Environment.get_variable ("PKEXEC_UID") != null
+                        ? authorized_account ().pw_name : Environment.get_user_name ();
+                    uint saved_count;
+                    var manual = saved_wifi_reconnect_targets (user, execute, out saved_count);
+                    if (saved_count == 0) {
+                        result.set_string_member ("state", "unavailable");
+                        result.set_string_member ("current", "Save a Wi-Fi network profile in NetworkManager first.");
+                        return result;
+                    }
+                    result.set_string_member ("state", manual.length == 0 ? "matching" : "different");
+                    result.set_string_member ("current", "%u of %u saved Wi-Fi profiles have autoconnect enabled.".printf (
+                        saved_count - manual.length, saved_count));
+                    return result;
+                case "system-en-locales":
+                    string[] locales = execute ({ "/usr/bin/locale", "-a" }, false, true).split ("\n");
+                    matching = true;
+                    foreach (var locale in ENGLISH_LOCALES)
+                        matching = matching && locale + ".utf8" in locales;
+                    result.set_string_member ("details", "British and American English UTF-8 locales support the account's regional settings.");
+                    break;
                 case "system-monitor-controls":
                     matching = configurations.lookup ("/etc/modules-load.d/winq4-i2c.conf").contains ("i2c-dev");
                     var account = Posix.geteuid () == 0 && Environment.get_variable ("PKEXEC_UID") != null
@@ -433,6 +475,20 @@ namespace WinQ4 {
                     execute ({"/usr/bin/systemctl", "enable", "--now", provider}, true, true);
                 return;
             }
+            if (id == "system-wifi-autoconnect") {
+                uint saved_count;
+                var manual = saved_wifi_reconnect_targets (authorized_account ().pw_name, execute, out saved_count);
+                if (saved_count == 0)
+                    throw new IOError.NOT_SUPPORTED ("Save a Wi-Fi network profile in NetworkManager first.");
+                uint applied = 0;
+                foreach (var uuid in manual) {
+                    execute ({ NMCLI, "--wait", "10", "connection", "modify", "uuid", uuid,
+                        "connection.autoconnect", "yes" }, false, true);
+                    stdout.printf ("Enabled autoconnect for %u of %u Wi-Fi profiles that needed it.\n", ++applied, manual.length);
+                    stdout.flush ();
+                }
+                return;
+            }
             if (id == "system-zram" || id == "system-monitor-controls") {
                 var module = id == "system-zram" ? "zram" : "i2c-dev";
                 if (!kernel_supports (module))
@@ -522,6 +578,25 @@ namespace WinQ4 {
                     replace_configuration ("/etc/systemd/zram-generator.conf.d/50-winq4.conf", "[zram0]\n", 0644);
                     execute ({"/usr/bin/systemctl", "daemon-reload"}, true, true);
                     stdout.printf ("zram configuration saved. Restart the computer if zram remains inactive.\n");
+                    break;
+                case "system-en-locales":
+                    string locale_configuration;
+                    FileUtils.get_contents (LOCALE_GENERATION, out locale_configuration);
+                    var configured = locale_configuration;
+                    foreach (var locale in ENGLISH_LOCALES) {
+                        var definition = Regex.escape_string (locale + ".UTF-8") + "[\t ]+UTF-8[\t ]*$";
+                        if (Regex.match_simple ("^[\t ]*" + definition, configured, RegexCompileFlags.MULTILINE))
+                            continue;
+                        var disabled = new Regex ("^[\t ]*#[\t ]*" + definition, RegexCompileFlags.MULTILINE);
+                        var entry = locale + ".UTF-8 UTF-8";
+                        if (disabled.match (configured))
+                            configured = disabled.replace_literal (configured, -1, 0, entry);
+                        else
+                            configured += (configured == "" || configured.has_suffix ("\n") ? "" : "\n") + entry + "\n";
+                    }
+                    if (configured != locale_configuration)
+                        replace_configuration (LOCALE_GENERATION, configured, 0644);
+                    execute ({ "/usr/sbin/locale-gen", "--keep-existing" }, true, true);
                     break;
                 case "system-monitor-controls":
                     replace_configuration ("/etc/modules-load.d/winq4-i2c.conf", "i2c-dev\n", 0644);
@@ -709,6 +784,37 @@ namespace WinQ4 {
                     return false;
             }
             return true;
+        }
+
+        public static string[] saved_wifi_reconnect_targets (string user, DebianPackageQuery query,
+                                                             out uint saved_count) throws Error {
+            saved_count = 0;
+            string[] manual = {};
+            var profiles = query ({ NMCLI, "--wait", "10", "--escape", "no", "--get-values",
+                "UUID,TYPE,AUTOCONNECT,FILENAME", "connection", "show" }, false, true);
+            foreach (var line in profiles.split ("\n")) {
+                var fields = line.split (":", 4);
+                if (fields.length != 4 || fields[1] != "802-11-wireless" || !Uuid.string_is_valid (fields[0]) ||
+                    !fields[3].has_prefix ("/") || fields[3].has_prefix ("/run/") || fields[3].has_prefix ("/var/run/"))
+                    continue;
+                var profile = query ({ NMCLI, "--wait", "10", "--escape", "no", "--get-values",
+                    "connection.permissions,802-11-wireless.mode", "connection", "show", "uuid", fields[0] },
+                    false, true).split ("\n");
+                if (profile.length < 2 || (profile[1] != "" && profile[1] != "infrastructure"))
+                    continue;
+                bool accessible = profile[0] == "";
+                foreach (var permission in profile[0].split (",")) {
+                    var identity = permission.strip ().split (":", 3);
+                    if (identity.length >= 2 && identity[0] == "user" && identity[1] == user)
+                        accessible = true;
+                }
+                if (!accessible)
+                    continue;
+                saved_count++;
+                if (fields[2] == "no")
+                    manual += fields[0];
+            }
+            return manual;
         }
 
         public static Json.Object time_synchronization_status (DebianPackageQuery query) throws Error {

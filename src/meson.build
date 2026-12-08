@@ -5,8 +5,10 @@ core_resources = gnome.compile_resources('winq4-core-resources', files('winq4-co
 core_sources = files(
   'core/option.vala', 'core/catalogue.vala', 'core/change-plan.vala', 'core/setup-session.vala',
   'core/operations/desktop-settings.vala', 'core/operations/configuration-files.vala',
+  'core/operations/menu-entries.vala', 'core/operations/trinity-desktop-layout.vala',
   'core/operations/packages.vala', 'core/operations/upstream-installs.vala',
-  'core/operations/trinity-desktop.vala', 'core/operations/trinity-theme.vala')
+  'core/operations/trinity-desktop.vala', 'core/operations/trinity-theme.vala',
+  'core/operations/trinity-window-drag.vala')
 core_library = static_library('winq4-core', core_sources, config_source,
   dependencies: common_dependencies, vala_args: ['--pkg=posix'],
   vala_header: 'winq4-core.h', vala_vapi: 'winq4-core.vapi', install: false)
@@ -39,6 +41,17 @@ executable('winq4-trinity-control', trinity_control_source, trinity_control_moc,
   include_directories: include_directories(tde_include, is_system: true),
   dependencies: [dependency('tqt'), cpp.find_library('tdecore', dirs: [tde_libdir]),
     cpp.find_library('tdeui', dirs: [tde_libdir])],
+  override_options: ['cpp_std=c++17'],
+  install: true, install_dir: get_option('libexecdir') / 'winq4')
+shared_module('winq4_start_panelapplet', 'trinity-start-button.cpp', name_prefix: '',
+  include_directories: include_directories(tde_include, is_system: true),
+  dependencies: [dependency('tqt'), cpp.find_library('tdeui', dirs: [tde_libdir])],
+  override_options: ['cpp_std=c++17'],
+  install: true, install_dir: get_option('libexecdir') / 'winq4')
+shared_module('winq4_progress_style', 'trinity-progress-theme.cpp', name_prefix: '',
+  include_directories: include_directories(tde_include, is_system: true),
+  dependencies: [dependency('tqt'), cpp.find_library('tdecore', dirs: [tde_libdir]),
+    cpp.find_library('tdefx', dirs: [tde_libdir])],
   override_options: ['cpp_std=c++17'],
   install: true, install_dir: get_option('libexecdir') / 'winq4')
 

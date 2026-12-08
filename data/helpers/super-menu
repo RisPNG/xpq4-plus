@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+[ "${TDE_FULL_SESSION:-}" = true ] && [ -n "${DISPLAY:-}" ] || exit 0
+display=${DISPLAY##*:}
+display=${display%%.*}
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+lock="$runtime/winq4-super-menu-$display.lock"
+if [ "${1:-}" = --status ]; then
+    [ -f "$lock" ] || exit 0
+    /usr/bin/flock -n -E 75 "$lock" /bin/true || {
+        [ "$?" -eq 75 ] || exit 1
+        printf 'running\n'
+    }
+    exit 0
+fi
+
+menu=$(/opt/trinity/bin/kreadconfig --file kdeglobals --group 'Global Shortcuts' --key 'Popup Launch Menu')
+case ";$menu;" in
+    *';Super_L;'*) exit 0 ;;
+    *';Ctrl+Escape;'*) ;;
+    *) exit 0 ;;
+esac
+
+exec /usr/bin/flock -n -E 0 -F "$lock" \
+    /usr/bin/xcape -d -t 0 -e 'Super_L=Control_L|Escape' >/dev/null 2>&1

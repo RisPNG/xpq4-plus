@@ -44,6 +44,74 @@ def terminal():
         subprocess.Popen(command)
 
 
+def browser():
+    selection = subprocess.check_output([
+        "/opt/trinity/bin/kreadconfig", "--file", "kdeglobals", "--group", "General",
+        "--key", "BrowserApplication",
+    ], text=True).strip()
+    application = None
+    command = []
+    if selection.startswith("!"):
+        command = shlex.split(selection[1:])
+    elif selection:
+        application = Gio.DesktopAppInfo.new(Path(selection).name)
+    else:
+        application = Gio.AppInfo.get_default_for_uri_scheme("https")
+
+    executable = application.get_executable().strip('"') if application is not None else (command[0] if command else "")
+    executable = Path(executable).name
+    tab_launcher = application is not None and executable == "trinity-shortcut-helper"
+    if application is not None and executable == "python3":
+        arguments = shlex.split(application.get_commandline())
+        tab_launcher = (len(arguments) >= 3 and Path(arguments[1]).name == "trinity-shortcut-helper"
+                        and arguments[2] == "browser-tab")
+    new_tab = None
+    if executable in {"vivaldi-stable", "vivaldi", "chromium", "google-chrome", "google-chrome-stable"}:
+        new_tab = "about:blank"
+    elif executable in {"firefox-esr", "firefox"}:
+        new_tab = "about:newtab"
+    if new_tab is not None or tab_launcher:
+        if application is None:
+            subprocess.Popen([*command, new_tab])
+        else:
+            context = Gio.AppLaunchContext()
+            if startup_id := os.environ.get("DESKTOP_STARTUP_ID"):
+                context.setenv("DESKTOP_STARTUP_ID", startup_id)
+            if new_tab is None:
+                application.launch([], context)
+            else:
+                application.launch_uris([new_tab], context)
+        return
+
+    subprocess.Popen(["/opt/trinity/bin/kfmclient", "openBrowser"])
+
+
+def capture():
+    tools = {
+        "Screenshot": ["/usr/bin/gnome-screenshot", "--interactive"],
+        "Screen recording": ["/usr/bin/simplescreenrecorder"],
+    }
+    available = {label: command for label, command in tools.items() if os.access(command[0], os.X_OK)}
+    if not available:
+        raise RuntimeError("Install GNOME Screenshot or SimpleScreenRecorder to capture the screen.")
+
+    if len(available) == 1:
+        command = next(iter(available.values()))
+    else:
+        menu = ["/opt/trinity/bin/kdialog", "--title", "Screen capture",
+                "--menu", "Choose what to capture."]
+        for label in available:
+            menu.extend([label, label])
+        with subprocess.Popen(menu, stdout=subprocess.PIPE, text=True) as chooser:
+            status = chooser.wait()
+            if status == 1:
+                return
+            if status != 0:
+                raise subprocess.CalledProcessError(status, menu)
+            command = available[chooser.stdout.readline().strip()]
+    os.execv(command[0], command)
+
+
 def ddc(*args):
     return subprocess.run(["/usr/bin/ddcutil", *args], text=True,
                           capture_output=True, timeout=30,
@@ -114,12 +182,20 @@ def brightness(percent):
 
 def main():
     action = sys.argv[1:]
-    if action == ["terminal"]:
+    if action == ["browser"]:
+        browser()
+    elif action and action[0] == "browser-tab":
+        separator = action.index("--", 2)
+        command = action[1:separator] + (action[separator + 1:] or ["about:blank"])
+        os.execvp(command[0], command)
+    elif action == ["terminal"]:
         terminal()
+    elif action == ["capture"]:
+        capture()
     elif action in (["brightness", "0"], ["brightness", "100"]):
         brightness(int(action[1]))
     else:
-        raise RuntimeError("Usage: trinity-shortcut-helper terminal|brightness 0|brightness 100")
+        raise RuntimeError("Usage: trinity-shortcut-helper browser|terminal|capture|brightness 0|brightness 100")
 
 
 if __name__ == "__main__":

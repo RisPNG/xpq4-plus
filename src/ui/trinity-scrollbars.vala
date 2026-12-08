@@ -6,13 +6,13 @@ namespace WinQ4 {
         private uint update_idle;
 
         public TrinityScrollbars (Gtk.Grid pane, Gtk.ScrolledWindow scroller) {
+            scroller.vscrollbar_policy = Gtk.PolicyType.ALWAYS;
             if (!TrinityControl.available (pane))
                 return;
             this.scroller = scroller;
-            if (scroller.hscrollbar_policy == Gtk.PolicyType.AUTOMATIC)
+            if (scroller.hscrollbar_policy == Gtk.PolicyType.AUTOMATIC || scroller.hscrollbar_policy == Gtk.PolicyType.ALWAYS)
                 horizontal = embed_scrollbar (pane, scroller, Gtk.Orientation.HORIZONTAL);
-            if (scroller.vscrollbar_policy == Gtk.PolicyType.AUTOMATIC)
-                vertical = embed_scrollbar (pane, scroller, Gtk.Orientation.VERTICAL);
+            vertical = embed_scrollbar (pane, scroller, Gtk.Orientation.VERTICAL);
 
             scroller.map.connect (queue_update);
             scroller.destroy.connect (clear);
@@ -32,9 +32,9 @@ namespace WinQ4 {
             if (scroller == null)
                 return;
             if (horizontal != null)
-                scroller.hscrollbar_policy = horizontal.control.embedded ? Gtk.PolicyType.EXTERNAL : Gtk.PolicyType.AUTOMATIC;
+                scroller.hscrollbar_policy = horizontal.control.embedded ? Gtk.PolicyType.EXTERNAL : horizontal.policy;
             if (vertical != null)
-                scroller.vscrollbar_policy = vertical.control.embedded ? Gtk.PolicyType.EXTERNAL : Gtk.PolicyType.AUTOMATIC;
+                scroller.vscrollbar_policy = vertical.control.embedded ? Gtk.PolicyType.EXTERNAL : vertical.policy;
             queue_update ();
         }
 
@@ -51,33 +51,15 @@ namespace WinQ4 {
         private void update_scrollbars () {
             if (scroller == null || !scroller.get_mapped ())
                 return;
-            if (horizontal != null && vertical != null && horizontal.control.visible && vertical.control.visible &&
-                horizontal.adjustment.upper - horizontal.adjustment.lower <=
-                    horizontal.adjustment.page_size + vertical.control.get_allocated_width () &&
-                vertical.adjustment.upper - vertical.adjustment.lower <=
-                    vertical.adjustment.page_size + horizontal.control.get_allocated_height ()) {
-                horizontal.control.hide ();
-                vertical.control.hide ();
-                return;
-            }
-            if (horizontal == null && vertical != null && vertical.control.visible && scroller.get_child () is Gtk.Viewport) {
-                var viewport = (Gtk.Viewport) scroller.get_child ();
-                int width = (int) scroller.get_hadjustment ().page_size + vertical.control.get_allocated_width ();
-                int minimum_height, natural_height;
-                viewport.get_preferred_height_for_width (width, out minimum_height, out natural_height);
-                int height = viewport.vscroll_policy == Gtk.ScrollablePolicy.MINIMUM ? minimum_height : natural_height;
-                if (height <= vertical.adjustment.page_size) {
-                    vertical.control.hide ();
-                    return;
-                }
-            }
             horizontal?.synchronize ();
             vertical?.synchronize ();
         }
 
         private void restore_gtk_scrollbars () {
-            horizontal?.control.destroy ();
-            vertical?.control.destroy ();
+            if (horizontal != null)
+                horizontal.control.destroy ();
+            if (vertical != null)
+                vertical.control.destroy ();
             horizontal = null;
             vertical = null;
             clear ();
@@ -94,6 +76,7 @@ namespace WinQ4 {
         private class Scrollbar : Object {
             public Gtk.Adjustment adjustment { get; private set; }
             public TrinityControl control { get; private set; }
+            public Gtk.PolicyType policy { get; private set; }
 
             private bool attempted;
             private string? sent_range;
@@ -102,6 +85,7 @@ namespace WinQ4 {
             public Scrollbar (Gtk.Grid pane, Gtk.ScrolledWindow scroller, Gtk.Orientation orientation) {
                 bool horizontal = orientation == Gtk.Orientation.HORIZONTAL;
                 adjustment = horizontal ? scroller.get_hadjustment () : scroller.get_vadjustment ();
+                policy = horizontal ? scroller.hscrollbar_policy : scroller.vscrollbar_policy;
                 control = new TrinityControl (horizontal ? "horizontal" : "vertical",
                     !horizontal && scroller.get_direction () == Gtk.TextDirection.RTL);
                 control.no_show_all = true;
@@ -111,20 +95,21 @@ namespace WinQ4 {
 
             public void synchronize () {
                 double maximum = adjustment.upper - adjustment.page_size;
+                bool visible = policy == Gtk.PolicyType.ALWAYS || maximum > adjustment.lower;
                 if (!control.embedded) {
-                    if (!attempted && maximum > adjustment.lower) {
+                    if (!attempted && visible) {
                         attempted = true;
                         control.start ();
                     }
                     return;
                 }
-                if (maximum <= adjustment.lower) {
+                if (!visible) {
                     control.hide ();
                     return;
                 }
 
                 int lower = (int) adjustment.lower;
-                int upper = (int) maximum;
+                int upper = int.max (lower, (int) maximum);
                 int step = int.max (1, (int) (adjustment.step_increment + 0.5));
                 int page = int.max (1, (int) adjustment.page_size);
                 int value = (int) (adjustment.value + 0.5);

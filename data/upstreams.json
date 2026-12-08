@@ -1,6 +1,30 @@
 {
   "schema": 1,
   "artifacts": {
+    "monaspace-krypton": {
+      "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/",
+      "version": "v1.400",
+      "format": "files",
+      "files": {
+        "LICENSE": "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9",
+        "fonts/NerdFonts/Monaspace Krypton/MonaspaceKryptonNF-Regular.otf": "e4f4ce9b02139544d20c46eaa0ae7df9cce7bfcdcdeb75bb70575236ccc86954",
+        "fonts/NerdFonts/Monaspace Krypton/MonaspaceKryptonNF-Italic.otf": "83e7ba948e0061482b38bfe1048fdf5fcc84c9a9fd03128c0840359a1c592c94",
+        "fonts/NerdFonts/Monaspace Krypton/MonaspaceKryptonNF-Bold.otf": "e8de58222bb3ff085a84e067211089cc172120cafdfa3ffa727cf6413d29b88a",
+        "fonts/NerdFonts/Monaspace Krypton/MonaspaceKryptonNF-BoldItalic.otf": "e5f7b8782552d1cf0f199fd257052471948fd4910e755b43314423925cea6f50"
+      },
+      "font_family": "Monaspace Krypton NF",
+      "font_directory": "fonts/NerdFonts/Monaspace Krypton",
+      "font_license": "LICENSE"
+    },
+    "atkinson-next": {
+      "url": "https://codeload.github.com/googlefonts/atkinson-hyperlegible-next/tar.gz/7925f50f649b3813257faf2f4c0b381011f434f1",
+      "version": "2.001",
+      "format": "tar-source",
+      "sha256": "4b455dcf5ce2d6261df7caf6f4d035c893b446f14269106a07bc03c204368626",
+      "font_family": "Atkinson Hyperlegible Next",
+      "font_directory": "fonts/otf",
+      "font_license": "OFL.txt"
+    },
     "pacstall": {
       "url": "https://github.com/pacstall/pacstall/releases/download/6.4.2/pacstall_6.4.2-pacstall1_all.deb",
       "version": "6.4.2-pacstall1",
@@ -34,6 +58,12 @@
       "sha256": "2823a11d81e7582d7ef9c44a85187462db92184133f9c9927f853b5c38d9538e",
       "bytes": 4171783,
       "commit": "a57af195cf9d7addb48bdb1204c9151313cd0057"
+    },
+    "nautilus-actions": {
+      "url": "https://codeload.github.com/bassmanitram/actions-for-nautilus/tar.gz/3b518ac02fe92f8f0a4733e799b0689f505fea95",
+      "version": "2.0.1",
+      "format": "tar-source",
+      "sha256": "6f056a611972543b2ef9f020ef4c2b0ae1bb79588ee3c0b692d864eafbf63f14"
     },
     "qview": {
       "url": "https://github.com/jurplel/qView/releases/download/7.1/qView-7.1-x86_64.AppImage",

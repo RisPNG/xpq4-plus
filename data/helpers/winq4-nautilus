@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+import os
+import sys
+
+from gi.repository import Gio, GLib
+
+
+def folder_uri(location):
+    if location in {"system:/", "system:///", "system:/media", "media:/", "media:///"}:
+        location = "computer:///"
+    elif location in {"system:/remote", "remote:/", "remote:///"}:
+        location = "network:///"
+    elif location == "system:/documents":
+        location = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or GLib.get_home_dir()
+    elif location == "system:/home":
+        location = GLib.get_home_dir()
+    elif location in {"system:/users", "home:/", "home:///"}:
+        location = "/home"
+    elif location in {"desktop:/", "desktop:///"}:
+        location = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or GLib.get_home_dir()
+    elif location == "trash:/":
+        location = "trash:///"
+    elif location.startswith(("webdav:", "webdavs:")):
+        location = location[3:]
+
+    return Gio.File.new_for_commandline_arg(location).get_uri()
+
+
+locations = [folder_uri(location) for location in (sys.argv[1:] or ["computer:///"])]
+try:
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    destination = ("org.gnome.Nautilus", "/org/gnome/Nautilus")
+    action = "winq4-open-tabs"
+    bus.call_sync(*destination, "org.gtk.Actions", "Describe", GLib.Variant("(s)", (action,)),
+                  None, Gio.DBusCallFlags.NONE, 5000)
+    platform = {key: GLib.Variant("s", os.environ[env]) for key, env in (
+        ("activation-token", "XDG_ACTIVATION_TOKEN"),
+        ("desktop-startup-id", "DESKTOP_STARTUP_ID")) if env in os.environ}
+    bus.call_sync(*destination, "org.freedesktop.Application", "ActivateAction",
+                  GLib.Variant("(sava{sv})", (action, [GLib.Variant("as", locations)], platform)),
+                  None, Gio.DBusCallFlags.NONE, 5000)
+except GLib.Error:
+    os.execv("/usr/bin/nautilus", ["nautilus", "--", *locations])

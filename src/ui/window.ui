@@ -121,7 +121,6 @@
                             <property name="vexpand">True</property>
                             <property name="shadow-type">in</property>
                             <property name="hscrollbar-policy">automatic</property>
-                            <property name="overlay-scrolling">False</property>
                             <property name="min-content-width">130</property>
                             <child>
                               <object class="GtkTreeView" id="option_tree">
@@ -149,7 +148,6 @@
                             <property name="vexpand">True</property>
                             <property name="shadow-type">in</property>
                             <property name="hscrollbar-policy">never</property>
-                            <property name="overlay-scrolling">False</property>
                             <property name="min-content-width">130</property>
                             <child>
                               <object class="GtkViewport">

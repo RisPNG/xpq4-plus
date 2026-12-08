@@ -6,6 +6,10 @@ namespace WinQ4 {
             this.specification = specification;
         }
 
+        public override bool supports_removal {
+            get { return specification.get_boolean_member_with_default ("reversible", false); }
+        }
+
         public Settings open_settings (Json.Object entry) throws Error {
             var schema_id = entry.get_string_member ("schema");
             SettingsSchemaSource? source = null;
@@ -36,11 +40,18 @@ namespace WinQ4 {
             var desired = Variant.parse (schema_key.get_value_type (), entry.get_string_member ("value"));
             if (!schema_key.range_check (desired))
                 throw new IOError.NOT_SUPPORTED ("This version of %s does not accept the requested value of %s.", schema_id, key);
+            if (supports_removal) {
+                var reverted = Variant.parse (schema_key.get_value_type (), entry.get_string_member ("revert"));
+                if (!schema_key.range_check (reverted))
+                    throw new IOError.NOT_SUPPORTED ("This version of %s does not accept the revert value of %s.", schema_id, key);
+            }
             return new Settings.full (schema, null, null);
         }
 
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             uint matches = 0;
+            uint reverted = 0;
+            bool can_revert = supports_removal;
             string[] observed = {};
             var entries = specification.get_array_member ("settings");
             try {
@@ -56,17 +67,39 @@ namespace WinQ4 {
                         matches++;
                     else if (!settings.is_writable (key))
                         return new Assessment (OptionState.UNAVAILABLE, "The administrator has locked %s.".printf (key));
+                    if (supports_removal) {
+                        var opposite = Variant.parse (existing.get_type (), entry.get_string_member ("revert"));
+                        if (existing.equal (opposite))
+                            reverted++;
+                        else if (!settings.is_writable (key))
+                            can_revert = false;
+                    }
                     observed += "%s = %s".printf (key, existing.print (false));
                 }
             } catch (IOError.NOT_FOUND error) {
                 return new Assessment (OptionState.UNAVAILABLE, error.message, "", true);
             }
+            var removal = !supports_removal ? RemovalState.BLOCKED : reverted == entries.get_length () ?
+                RemovalState.ABSENT : can_revert ? RemovalState.AVAILABLE : RemovalState.BLOCKED;
             return new Assessment (matches == entries.get_length () ? OptionState.MATCHING :
                 matches == 0 ? OptionState.DIFFERENT : OptionState.PARTIAL,
-                "%u of %u settings match".printf (matches, entries.get_length ()), string.joinv ("\n", observed));
+                "%u of %u settings match".printf (matches, entries.get_length ()), string.joinv ("\n", observed),
+                false, removal, specification.get_string_member_with_default ("revert_details", ""));
         }
 
         public override async void apply (Cancellable? cancellable) throws Error {
+            apply_settings ("value", cancellable);
+        }
+
+        public override async void remove (Cancellable? cancellable) throws Error {
+            if (!supports_removal) {
+                yield base.remove (cancellable);
+                return;
+            }
+            apply_settings ("revert", cancellable);
+        }
+
+        private void apply_settings (string target, Cancellable? cancellable) throws Error {
             foreach (var node in specification.get_array_member ("settings").get_elements ()) {
                 if (cancellable != null)
                     cancellable.set_error_if_cancelled ();
@@ -74,7 +107,7 @@ namespace WinQ4 {
                 var settings = open_settings (entry);
                 var key = entry.get_string_member ("key");
                 var existing = settings.get_value (key);
-                var desired = Variant.parse (existing.get_type (), entry.get_string_member ("value"));
+                var desired = Variant.parse (existing.get_type (), entry.get_string_member (target));
                 if (!existing.equal (desired) && !settings.set_value (key, desired))
                     throw new IOError.FAILED ("Could not update %s.", key);
             }

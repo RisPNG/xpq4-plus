@@ -205,8 +205,32 @@ namespace WinQ4 {
                 case "xpq4-preset":
                     operation = new Xpq4PresetOperation ();
                     break;
+                case "xpq4-panel-cleanup":
+                    operation = new Xpq4PanelCleanupOperation ();
+                    break;
+                case "trinity-progress-theme":
+                    operation = new TrinityProgressThemeOperation ();
+                    break;
+                case "trinity-super-menu":
+                    operation = new TrinitySuperMenuOperation ();
+                    break;
                 case "trinity-shortcut":
                     operation = new TrinityShortcutOperation (specification);
+                    break;
+                case "trinity-clipboard":
+                    operation = new TrinityClipboardOperation ();
+                    break;
+                case "trinity-window-drag":
+                    operation = new TrinityWindowDragOperation ();
+                    break;
+                case "trinity-battery-panel":
+                    operation = new TrinityBatteryPanelOperation ();
+                    break;
+                case "trinity-desktop-icons":
+                    operation = new TrinityDesktopIconsOperation ();
+                    break;
+                case "menu-duplicates":
+                    operation = new MenuDuplicatesOperation ();
                     break;
                 case "configuration":
                     operation = new ConfigurationOperation (id, specification);

@@ -26,7 +26,14 @@ int main (string[] arguments) {
             foreach (var name in artifacts.get_members ()) {
                 var artifact = artifacts.get_object_member (name);
                 assert (artifact.get_string_member ("url").has_prefix ("https://"));
-                assert_cmpuint (artifact.get_string_member ("sha256").length, CompareOperator.EQ, 64);
+                if (artifact.get_string_member ("format") == "files") {
+                    var files = artifact.get_object_member ("files");
+                    assert_cmpuint (files.get_size (), CompareOperator.GT, 0);
+                    foreach (var path in files.get_members ())
+                        assert_cmpuint (files.get_string_member (path).length, CompareOperator.EQ, 64);
+                } else {
+                    assert_cmpuint (artifact.get_string_member ("sha256").length, CompareOperator.EQ, 64);
+                }
                 assert (artifact.get_string_member ("version") != "");
                 assert (!artifact.get_string_member ("url").contains ("/latest/"));
             }
