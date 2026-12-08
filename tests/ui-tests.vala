@@ -84,6 +84,16 @@ private Gtk.MenuItem menu_action (Gtk.Menu menu, string label) {
     assert_not_reached ();
 }
 
+private int row_action_glyph (Gtk.TreeView tree, Gtk.CellRenderer renderer, string row) {
+    var path = new Gtk.TreePath.from_string (row);
+    Gtk.TreeIter iter;
+    assert (tree.model.get_iter (out iter, path));
+    int glyph_column = tree.get_column (0).get_area ().attribute_get_column (renderer, "glyph");
+    Value glyph;
+    tree.model.get_value (iter, glyph_column, out glyph);
+    return glyph.get_enum ();
+}
+
 private void branch_selection () {
     try {
         var catalogue = fixture_catalogue ();
@@ -95,7 +105,11 @@ private void branch_selection () {
         tree.expand_all ();
         assert (!tree.headers_visible);
         assert (tree.get_columns ().length () == 1);
-        var menu = choice_actions (tree, "0");
+        assert (!((Gtk.ScrolledWindow) tree.get_parent ()).overlay_scrolling);
+        var menu = choice_actions (tree, "0:0:0");
+        assert (menu_action (menu, INSTALL_FEATURE).sensitive);
+        assert (!menu_action (menu, INSTALL_BRANCH).sensitive);
+        menu.popdown ();
         var column = tree.get_column (0);
         Gtk.CellRenderer? action_renderer = null;
         foreach (var renderer in column.get_cells ()) {
@@ -103,6 +117,8 @@ private void branch_selection () {
                 action_renderer = renderer;
         }
         assert (action_renderer != null);
+        int unavailable_glyph = row_action_glyph (tree, action_renderer, "0:1");
+        menu = choice_actions (tree, "0");
         Gtk.TreeIter root;
         assert (tree.model.get_iter_first (out root));
         column.cell_set_cell_data (tree.model, root, true, true);
@@ -124,6 +140,13 @@ private void branch_selection () {
         assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
         assert (((WinQ4.Option) catalogue.options.get_item (5)).action == WinQ4.PlanAction.APPLY);
         assert (selected.label == "4 changes selected");
+        int individual_glyph = row_action_glyph (tree, action_renderer, "0:0:0");
+        assert (individual_glyph != unavailable_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0") == individual_glyph);
+        assert (row_action_glyph (tree, action_renderer, "0:0") == individual_glyph);
+        assert (tree.collapse_row (new Gtk.TreePath.from_string ("0:1")));
+        int entire_glyph = row_action_glyph (tree, action_renderer, "0:1");
+        assert (entire_glyph != individual_glyph && entire_glyph != unavailable_glyph);
 
         menu = choice_actions (tree, "0:1");
         var exclude = menu_action (menu, EXCLUDE_FEATURE);
@@ -132,6 +155,7 @@ private void branch_selection () {
         assert (((WinQ4.Option) catalogue.options.get_item (3)).action == WinQ4.PlanAction.KEEP);
         assert (((WinQ4.Option) catalogue.options.get_item (4)).action == WinQ4.PlanAction.APPLY);
         assert (selected.label == "3 changes selected");
+        assert (row_action_glyph (tree, action_renderer, "0:1") == unavailable_glyph);
 
         assert (reset.sensitive);
         reset.clicked ();

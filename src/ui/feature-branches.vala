@@ -44,11 +44,7 @@ namespace WinQ4 {
             return cell;
         }
 
-        private Gdk.Rectangle expander_area (Gtk.TreePath path) {
-            Gdk.Rectangle cell;
-            Gdk.Rectangle row;
-            tree.get_cell_area (path, column, out cell);
-            tree.get_background_area (path, null, out row);
+        private Gdk.Rectangle expander_area (Gdk.Rectangle cell, Gdk.Rectangle row) {
             int gutter_x = tree.get_direction () == Gtk.TextDirection.RTL
                 ? cell.x + cell.width - GUTTER_WIDTH : cell.x;
             return { gutter_x + (GUTTER_WIDTH - EXPANDER_SIZE) / 2,
@@ -66,7 +62,11 @@ namespace WinQ4 {
             if (!tree.model.get_iter (out iter, path) || !tree.model.iter_has_child (iter))
                 return false;
 
-            var area = expander_area (path);
+            Gdk.Rectangle cell;
+            Gdk.Rectangle row;
+            tree.get_cell_area (path, column, out cell);
+            tree.get_background_area (path, null, out row);
+            var area = expander_area (cell, row);
             if (event.x < area.x - 1 || event.x >= area.x + area.width + 1 ||
                 event.y < area.y - 1 || event.y >= area.y + area.height + 1)
                 return false;
@@ -110,12 +110,15 @@ namespace WinQ4 {
                     return false;
                 if (path.compare (last) > 0)
                     return true;
-                Gdk.Rectangle row;
-                tree.get_background_area (path, null, out row);
-                if (row.height <= 0)
+                Gdk.Rectangle cell;
+                // GTK can return the collapsed parent's background area for a hidden descendant.
+                tree.get_cell_area (path, column, out cell);
+                if (cell.height <= 0)
                     return false;
 
-                var area = expander_area (path);
+                Gdk.Rectangle row;
+                tree.get_background_area (path, null, out row);
+                var area = expander_area (cell, row);
                 var face = FeatureActionRenderer.face_area (action_area (path));
                 int face_edge = direction > 0 ? face.x : face.x + face.width;
                 double x = area.x + area.width / 2.0;

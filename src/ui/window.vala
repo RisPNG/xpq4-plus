@@ -39,7 +39,8 @@ namespace WinQ4 {
             LOCAL,
             CAN_INSTALL,
             CAN_EXCLUDE,
-            QUEUED
+            QUEUED,
+            ALL_SELECTED_FOR_INSTALL
         }
 
         private const string[] CATEGORY_IDS = {
@@ -273,6 +274,7 @@ namespace WinQ4 {
             var state = (FeatureState) state_value;
             bool can_install = (state & FeatureState.CAN_INSTALL) != 0;
             bool can_exclude = (state & FeatureState.CAN_EXCLUDE) != 0;
+            bool has_children = choices.iter_has_child (iter);
 
             if (open_action_row != null)
                 action_menu.popdown ();
@@ -292,7 +294,7 @@ namespace WinQ4 {
                     action_menu.append (new Gtk.SeparatorMenuItem ());
                 var item = new FeatureMenuItem (labels[i], glyphs[i]);
                 item.sensitive = action == FeatureAction.UNAVAILABLE ? can_exclude :
-                    can_install && (action == FeatureAction.INSTALL_ALL || option != null);
+                    can_install && (action == FeatureAction.INSTALL_ALL ? has_children : option != null);
                 if (option != null && action == FeatureAction.UNAVAILABLE && !can_exclude) {
                     string reason = option.supports_removal ? option.removal_details :
                         _("Removal is unavailable for this change.");
@@ -359,10 +361,11 @@ namespace WinQ4 {
                     option.action = PlanAction.REMOVE;
                 else if (option.action == PlanAction.APPLY)
                     option.action = PlanAction.KEEP;
-            } else if (option.can_apply) {
-                option.action = PlanAction.APPLY;
-            } else if (option.action == PlanAction.REMOVE && option.state == OptionState.MATCHING) {
-                option.action = PlanAction.KEEP;
+            } else if (action == FeatureAction.INSTALL) {
+                if (option.can_apply)
+                    option.action = PlanAction.APPLY;
+                else if (option.action == PlanAction.REMOVE && option.state == OptionState.MATCHING)
+                    option.action = PlanAction.KEEP;
             }
         }
 
@@ -380,12 +383,19 @@ namespace WinQ4 {
                     state |= FeatureState.CAN_EXCLUDE;
                 if (option.action != PlanAction.KEEP)
                     state |= FeatureState.QUEUED;
+                if (option.action == PlanAction.APPLY && option.can_apply)
+                    state |= FeatureState.ALL_SELECTED_FOR_INSTALL;
             } else {
                 Gtk.TreeIter child;
                 if (choices.iter_children (out child, iter)) {
+                    bool all_selected = true;
                     do {
-                        state |= update_feature_row (child);
+                        var child_state = update_feature_row (child);
+                        all_selected = all_selected && (child_state & FeatureState.ALL_SELECTED_FOR_INSTALL) != 0;
+                        state |= child_state;
                     } while (choices.iter_next (ref child));
+                    if (!all_selected)
+                        state &= ~FeatureState.ALL_SELECTED_FOR_INSTALL;
                 }
                 if ((state & FeatureState.QUEUED) != 0)
                     state |= FeatureState.CAN_EXCLUDE;
@@ -393,7 +403,8 @@ namespace WinQ4 {
                     state &= ~FeatureState.CAN_EXCLUDE;
             }
             var glyph = (state & FeatureState.LOCAL) == 0 ? FeatureGlyph.UNAVAILABLE :
-                option == null ? FeatureGlyph.ENTIRE : FeatureGlyph.INDIVIDUAL;
+                option == null && (state & FeatureState.ALL_SELECTED_FOR_INSTALL) != 0
+                    ? FeatureGlyph.ENTIRE : FeatureGlyph.INDIVIDUAL;
             choices.set (iter, Column.ACTION_GLYPH, glyph, Column.ACTION_SENSITIVE, !busy,
                 Column.ACTION_PENDING, (state & FeatureState.QUEUED) != 0, Column.STATE, (uint) state);
             return state;
