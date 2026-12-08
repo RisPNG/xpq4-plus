@@ -17,7 +17,8 @@ ui_resources = gnome.compile_resources('winq4-resources', files('winq4.gresource
   c_name: 'winq4_ui', source_dir: meson.current_source_dir())
 
 ui_library = static_library('winq4-ui', files('application.vala', 'ui/window.vala',
-  'ui/feature-branches.vala', 'ui/feature-actions.vala', 'ui/review-page.vala'), ui_resources,
+  'ui/feature-branches.vala', 'ui/feature-actions.vala', 'ui/review-page.vala',
+  'ui/trinity-control.vala', 'ui/trinity-scrollbars.vala'), ui_resources,
   dependencies: [core_dependency] + ui_dependencies, vala_args: ['--pkg=posix'],
   vala_header: 'winq4-ui.h', vala_vapi: 'winq4-ui.vapi', install: false)
 ui_dependency = declare_dependency(link_whole: ui_library,
@@ -30,11 +31,11 @@ tde_config = find_program('tde-config', '/opt/trinity/bin/tde-config')
 tde_include = run_command(tde_config, '--expandvars', '--install', 'include', check: true).stdout().strip()
 tde_libdir = run_command(tde_config, '--expandvars', '--install', 'lib', check: true).stdout().strip()
 cpp = meson.get_compiler('cpp')
-trinity_progress_source = files('trinity-progress.cpp')
-trinity_progress_moc = custom_target('trinity progress metadata',
-  input: trinity_progress_source, output: 'trinity-progress.moc',
+trinity_control_source = files('trinity-control.cpp')
+trinity_control_moc = custom_target('Trinity control metadata',
+  input: trinity_control_source, output: 'trinity-control.moc',
   command: [find_program('tqmoc'), '@INPUT@', '-o', '@OUTPUT@'])
-trinity_progress = executable('winq4-trinity-progress', trinity_progress_source, trinity_progress_moc,
+executable('winq4-trinity-control', trinity_control_source, trinity_control_moc,
   include_directories: include_directories(tde_include, is_system: true),
   dependencies: [dependency('tqt'), cpp.find_library('tdecore', dirs: [tde_libdir]),
     cpp.find_library('tdeui', dirs: [tde_libdir])],

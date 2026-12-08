@@ -4,6 +4,9 @@ namespace WinQ4 {
         [GtkChild] private unowned Gtk.Stack page_stack;
         [GtkChild] private unowned Gtk.Label detection_label;
         [GtkChild] private unowned Gtk.Paned choice_panes;
+        [GtkChild] private unowned Gtk.Grid feature_scroll_pane;
+        [GtkChild] private unowned Gtk.Grid details_scroll_pane;
+        [GtkChild] private unowned Gtk.ScrolledWindow feature_scroller;
         [GtkChild] private unowned Gtk.TreeView option_tree;
         [GtkChild] private unowned Gtk.ScrolledWindow details_scroller;
         [GtkChild] private unowned Gtk.Label details_label;
@@ -24,6 +27,8 @@ namespace WinQ4 {
         private Gtk.TreeViewColumn feature_column;
         private FeatureActionRenderer action_button;
         private FeatureBranches branches;
+        private TrinityScrollbars feature_scrollbars;
+        private TrinityScrollbars details_scrollbars;
         private Gtk.Menu action_menu;
         private Gtk.TreeRowReference? open_action_row;
         private bool changing_branch;
@@ -87,6 +92,8 @@ namespace WinQ4 {
             action_button = new FeatureActionRenderer ();
             var text = new Gtk.CellRendererText ();
             text.ypad = 0;
+            feature_scrollbars = new TrinityScrollbars (feature_scroll_pane, feature_scroller);
+            details_scrollbars = new TrinityScrollbars (details_scroll_pane, details_scroller);
             feature_column = new Gtk.TreeViewColumn ();
             feature_column.title = _("Feature");
             feature_column.expand = true;

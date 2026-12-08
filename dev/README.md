@@ -37,7 +37,7 @@ mise run test
 mise run run
 ```
 
-Running from the build directory uses its compiled settings schema. Administrator operations, installed shortcut helpers and the Trinity progress widget use files installed by the Debian package. The source build and installed application use the same implementation.
+Running from the build directory uses its compiled settings schema. Administrator operations, installed shortcut helpers and native Trinity widgets use files installed by the Debian package. The source build and installed application use the same implementation.
 
 ## Debian package
 
@@ -46,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.3.9-1_amd64.deb
+sudo apt install ../winq4_0.3.10-1_amd64.deb
 winq4
 ```
 

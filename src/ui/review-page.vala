@@ -40,9 +40,7 @@ namespace WinQ4 {
         private bool has_started;
         private double output_scroll_end;
         private uint output_scroll_idle;
-        private Gtk.Socket? trinity_socket;
-        private Subprocess? trinity_progress;
-        private uint trinity_progress_timeout;
+        private TrinityControl? trinity_progress;
 
         public ReviewPage (Catalogue catalogue) {
             Object (catalogue: catalogue);
@@ -249,58 +247,26 @@ namespace WinQ4 {
         }
 
         private void open_trinity_progress () {
-            if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
-                !(get_display () is Gdk.X11.Display) || !progress_display.get_mapped ())
+            if (!progress_display.get_mapped () || !TrinityControl.available (this))
                 return;
-            string executable = Path.build_filename (Config.LIBEXEC_DIR, "winq4-trinity-progress");
-            if (!FileUtils.test (executable, FileTest.IS_EXECUTABLE))
-                return;
-
-            var socket = new Gtk.Socket ();
-            trinity_socket = socket;
-            socket.can_focus = false;
-            socket.plug_added.connect (() => {
-                if (trinity_progress_timeout != 0) {
-                    Source.remove (trinity_progress_timeout);
-                    trinity_progress_timeout = 0;
-                }
-                if (trinity_socket != null)
-                    progress_display.visible_child = trinity_socket;
+            var control = new TrinityControl ();
+            trinity_progress = control;
+            control.notify["embedded"].connect (() => {
+                if (trinity_progress != null && trinity_progress.embedded)
+                    progress_display.visible_child = trinity_progress;
             });
-            socket.plug_removed.connect (() => {
-                trinity_socket = null;
-                progress_display.visible_child = progress_bar;
-                close_trinity_progress ();
-                return false;
-            });
-            progress_display.add (socket);
-            socket.show ();
-            try {
-                ulong id = (ulong) socket.get_id ();
-                trinity_progress = new Subprocess.newv ({ executable, id.to_string () },
-                    SubprocessFlags.STDIN_PIPE | SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
-                trinity_progress_timeout = Timeout.add_seconds (5, () => {
-                    trinity_progress_timeout = 0;
-                    close_trinity_progress ();
-                    return Source.REMOVE;
-                });
-            } catch (Error error) {
-                close_trinity_progress ();
-            }
+            control.lost.connect (close_trinity_progress);
+            progress_display.add (control);
+            control.show ();
+            control.start ();
         }
 
         private void close_trinity_progress () {
-            if (trinity_progress_timeout != 0) {
-                Source.remove (trinity_progress_timeout);
-                trinity_progress_timeout = 0;
-            }
-            trinity_progress?.force_exit ();
+            var control = trinity_progress;
             trinity_progress = null;
-            var socket = trinity_socket;
-            trinity_socket = null;
-            if (socket != null) {
+            if (control != null) {
                 progress_display.visible_child = progress_bar;
-                socket.destroy ();
+                control.destroy ();
             }
         }
 
@@ -308,16 +274,8 @@ namespace WinQ4 {
             uint total = plan.steps.get_n_items ();
             progress_bar.fraction = total == 0 ? 0 : (double) completed_count / total;
             progress_label.label = _("%u of %u finished").printf (completed_count, total);
-            if (trinity_progress == null || total == 0)
-                return;
-
-            var input = (PollableOutputStream) trinity_progress.get_stdin_pipe ();
-            string percentage = "%u\n".printf (100 * completed_count / total);
-            try {
-                input.write_nonblocking (percentage.data, null);
-            } catch (Error error) {
-                close_trinity_progress ();
-            }
+            if (total > 0)
+                trinity_progress?.send ("%u\n".printf (100 * completed_count / total));
         }
 
         private void record_output (string text) {
