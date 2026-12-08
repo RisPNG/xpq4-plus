@@ -1,3 +1,9 @@
+winq4 (0.3.8-1) unstable; urgency=medium
+
+  * Run the verified Rustup installer as rustup-init.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 08:29:34 +0800
+
 winq4 (0.3.7-1) unstable; urgency=medium
 
   * Detect account-local Mise while verifying its tool selections.

@@ -122,7 +122,7 @@ namespace WinQ4 {
             }
             var artifact = manifest.get_object_member ("artifacts").get_object_member (upstream);
             var workspace = DirUtils.make_tmp ("winq4-install-XXXXXX");
-            var archive = Path.build_filename (workspace, "release");
+            var archive = Path.build_filename (workspace, upstream == "rustup" ? "rustup-init" : "release");
             var source = Path.build_filename (workspace, "source");
             var home = Environment.get_home_dir ();
             var bin = Path.build_filename (home, ".local", "bin");
