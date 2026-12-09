@@ -304,11 +304,13 @@ namespace WinQ4 {
 
         private void follow_output () {
             var scrollbar = output_scroller.get_vadjustment ();
-            if (output_scroll_idle != 0 || scrollbar.value < output_scroll_end - output_view.bottom_margin - 1)
+            var follow_from = output_scroll_end - output_view.bottom_margin - 1;
+            if (output_scroll_idle != 0 || scrollbar.value < follow_from)
                 return;
             output_scroll_idle = Idle.add (() => {
                 output_scroll_idle = 0;
-                scrollbar.value = scrollbar.upper - scrollbar.page_size;
+                if (scrollbar.value >= follow_from)
+                    scrollbar.value = scrollbar.upper - scrollbar.page_size;
                 return Source.REMOVE;
             }, Priority.HIGH_IDLE);
         }

@@ -1,3 +1,10 @@
+winq4 (0.3.45-1) unstable; urgency=medium
+
+  * Preserve the reader's scroll position when new operation output arrives.
+  * Include Trinity configuration tools in the clean build environment.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 10:24:17 +0800
+
 winq4 (0.3.44-1) unstable; urgency=medium
 
   * Make media-association tests independent of installed players.

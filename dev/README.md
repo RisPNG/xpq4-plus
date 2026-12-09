@@ -26,7 +26,7 @@ Install the native dependencies on Q4OS 6 Trinity, then run the project tasks. T
 
 ```sh
 sudo apt install valac build-essential pkg-config \
-  libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev libxrandr-dev libdbusmenu-gtk3-dev gettext shared-mime-info \
+  libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev tdebase-trinity-bin libxrandr-dev libdbusmenu-gtk3-dev gettext shared-mime-info \
   debhelper desktop-file-utils appstream dbus-x11 xvfb xauth \
   python3 python3-gi python3-venv pipx
 mise trust
@@ -46,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.3.44-1_amd64.deb
+sudo apt install ../winq4_0.3.45-1_amd64.deb
 winq4
 ```
 

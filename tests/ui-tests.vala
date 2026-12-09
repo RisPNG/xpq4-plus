@@ -466,11 +466,11 @@ private void apply_and_verify () {
             for (int line = 1; line <= 80; line++)
                 output_batch.append_printf ("Reading package information for desktop dependencies (%d of 80)…\n", line);
             for (int burst = 0; burst < 50; burst++) {
-                if (burst == 2)
-                    scrollbar.value = scrollbar.lower;
                 if (burst == 3)
                     scrollbar.value = scrollbar.upper - scrollbar.page_size;
                 option.output (output_batch.str);
+                if (burst == 2)
+                    scrollbar.value = scrollbar.lower;
                 int frames = 0;
                 output.add_tick_callback (() => ++frames < 2);
                 uint timeout = GLib.Timeout.add_seconds (2, () => {
