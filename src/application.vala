@@ -36,7 +36,7 @@ namespace WinQ4 {
             var about_action = new SimpleAction ("about", null);
             about_action.activate.connect (() => {
                 var about = new Gtk.AboutDialog ();
-                about.program_name = "WinQ4";
+                about.program_name = Config.APP_NAME;
                 about.logo_icon_name = application_id;
                 about.version = Config.VERSION;
                 about.authors = { "Ris Peng <hello@rispeng.com>" };
@@ -121,7 +121,7 @@ namespace WinQ4 {
                 page.margin = 18;
                 page.valign = Gtk.Align.CENTER;
                 var icon = new Gtk.Image.from_icon_name ("dialog-error", Gtk.IconSize.DIALOG);
-                var heading = new Gtk.Label (_("WinQ4 could not start"));
+                var heading = new Gtk.Label (_("XPQ4+ could not start"));
                 var description = new Gtk.Label (error.message);
                 description.wrap = true;
                 description.justify = Gtk.Justification.CENTER;
@@ -130,7 +130,7 @@ namespace WinQ4 {
                 page.add (heading);
                 page.add (description);
                 var window = new Gtk.ApplicationWindow (this);
-                window.title = "WinQ4";
+                window.title = Config.APP_NAME;
                 window.default_width = 600;
                 window.default_height = 400;
                 window.add (page);

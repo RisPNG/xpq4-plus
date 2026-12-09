@@ -65,7 +65,7 @@ namespace WinQ4 {
                 if (!create)
                     throw new IOError.NOT_FOUND ("A clean Firefox profile will be created when applying this option.");
                 DirUtils.create_with_parents (Path.build_filename (directory, "winq4.default"), 0700);
-                profiles.set_string ("Profile0", "Name", "WinQ4");
+                profiles.set_string ("Profile0", "Name", Config.APP_NAME);
                 profiles.set_integer ("Profile0", "IsRelative", 1);
                 profiles.set_string ("Profile0", "Path", "winq4.default");
                 profiles.set_integer ("Profile0", "Default", 1);
@@ -204,6 +204,34 @@ namespace WinQ4 {
             }
         }
 
+        private bool reconcile_retired_json_entries (Json.Object current, Json.Object retired, bool remove) {
+            foreach (var name in retired.get_members ()) {
+                var node = current.get_member (name);
+                if (node == null || node.get_node_type () != Json.NodeType.ARRAY)
+                    continue;
+                var array = node.get_array ();
+                var ids = retired.get_array_member (name);
+                for (uint index = array.get_length (); index > 0; index--) {
+                    var item = array.get_element (index - 1);
+                    if (item.get_node_type () != Json.NodeType.OBJECT)
+                        continue;
+                    var object = item.get_object ();
+                    var id = object.get_string_member_with_default ("id", "");
+                    bool retired_entry = false;
+                    foreach (var identity in ids.get_elements ())
+                        retired_entry = retired_entry || id == identity.get_string ();
+                    if (retired_entry) {
+                        if (!remove)
+                            return true;
+                        array.remove_element (index - 1);
+                    } else if (reconcile_retired_json_entries (object, retired, remove)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         private async string configure_vivaldi_profile (string action, string profile, string? stage, Cancellable? cancellable) throws Error {
             var resource = resources_lookup_data ("/com/rispeng/WinQ4/payloads/vivaldi/profile.py", ResourceLookupFlags.NONE);
             var script = ((string) resource.get_data ()).substring (0, (int) resource.get_size ());
@@ -262,15 +290,80 @@ namespace WinQ4 {
             var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/" + entry.get_string_member ("payload"), ResourceLookupFlags.NONE);
             var target = new KeyFile ();
             target.load_from_data ((string) payload.get_data (), payload.get_size (), KeyFileFlags.NONE);
+            var destination = File.new_for_path (path);
+            var filename = destination.get_basename ();
+            if (entry.has_member ("bourbon_browser")) {
+                var browser = entry.get_string_member ("bourbon_browser");
+                var installer = "q4os-swcentre.desktop";
+                var visible = (yield run_process ({ "/opt/trinity/bin/kreadconfig", "--file", filename,
+                    "--group", "General", "--key", "BourbonShowSysViewApps", "--default", "true" }, cancellable)).strip ().down ();
+                var custom = (yield run_process ({ "/opt/trinity/bin/kreadconfig", "--file", filename,
+                    "--group", "General", "--key", "BourbonSysViewCustomItems" }, cancellable)).strip ();
+                string[] stock_items = {};
+                if (!(visible in new string[] { "0", "false", "off", "no" }))
+                    stock_items = target.get_string ("General", "BourbonSysViewCustomItems").split (",");
+                string[] items = {};
+                foreach (var item in custom.split (",")) {
+                    var desktop_file = item.strip ();
+                    if (desktop_file != "" && desktop_file != browser && !(desktop_file in stock_items) && !(desktop_file in items))
+                        items += desktop_file;
+                }
+                foreach (var item in stock_items)
+                    items += item;
+                string[] arranged = {};
+                if (!(installer in items))
+                    arranged += browser;
+                foreach (var item in items) {
+                    arranged += item;
+                    if (item == installer)
+                        arranged += browser;
+                }
+                target.set_string ("General", "BourbonSysViewCustomItems", string.joinv (",", arranged));
+            }
+            string? staged_home = null;
+            File? staged = null;
+            string? etag = null;
             bool matching = true;
-            foreach (var group in target.get_groups ()) {
-                foreach (var key in target.get_keys (group)) {
-                    var desired = target.get_string (group, key);
-                    if (write) {
-                        yield run_process ({ "/opt/trinity/bin/kwriteconfig", "--file", path, "--group", group, "--key", key, desired }, cancellable);
-                    } else {
-                        var existing = yield run_process ({ "/opt/trinity/bin/kreadconfig", "--file", path, "--group", group, "--key", key }, cancellable);
-                        matching = matching && existing.chomp () == desired;
+            try {
+                if (write) {
+                    staged_home = DirUtils.make_tmp ("winq4-trinity-config-XXXXXX");
+                    var configuration = File.new_for_path (Path.build_filename (staged_home, "share", "config"));
+                    configuration.make_directory_with_parents (cancellable);
+                    staged = configuration.get_child (filename);
+                    var stream = staged.create (FileCreateFlags.PRIVATE, cancellable);
+                    if (destination.query_exists (cancellable)) {
+                        uint8[] original;
+                        destination.load_contents (cancellable, out original, out etag);
+                        if (original.length > 0)
+                            stream.write_all (original, null, cancellable);
+                    }
+                    stream.close (cancellable);
+                }
+                foreach (var group in target.get_groups ()) {
+                    foreach (var key in target.get_keys (group)) {
+                        var desired = target.get_string (group, key);
+                        if (staged_home != null) {
+                            yield run_process ({ "/usr/bin/env", "TDEHOME=" + staged_home,
+                                "/opt/trinity/bin/kwriteconfig", "--file", filename,
+                                "--group", group, "--key", key, desired }, cancellable);
+                        } else {
+                            var existing = yield run_process ({ "/opt/trinity/bin/kreadconfig", "--file", filename,
+                                "--group", group, "--key", key }, cancellable);
+                            matching = matching && existing.chomp () == desired;
+                        }
+                    }
+                }
+                if (staged != null) {
+                    var contents = staged.load_bytes (cancellable);
+                    destination.replace_contents (contents.get_size () == 0 ? "".data : contents.get_data (), etag, false,
+                        FileCreateFlags.PRIVATE, null, cancellable);
+                }
+            } finally {
+                if (staged_home != null) {
+                    try {
+                        yield run_process ({ "rm", "-rf", "--", staged_home }, null);
+                    } catch (Error error) {
+                        warning ("Could not remove temporary Trinity configuration: %s", error.message);
                     }
                 }
             }
@@ -454,7 +547,7 @@ namespace WinQ4 {
                     string.joinv ("\n", additions) + "\n";
             }
             if (kind == "trinity-window-rule")
-                return TrinityDesktop.merge_window_rule (existing, desired);
+                return TrinityDesktop.merge_window_rule (existing, desired, entry.get_boolean_member_with_default ("remove", false));
             if (kind == "json" || kind == "vivaldi-profile") {
                 var target = new Json.Parser ();
                 target.load_from_data (desired);
@@ -463,6 +556,8 @@ namespace WinQ4 {
                 if (current.get_root ().get_node_type () != Json.NodeType.OBJECT)
                     throw new IOError.INVALID_DATA ("The selected JSON configuration must contain an object.");
                 merge_configuration (current.get_root ().get_object (), target.get_root ().get_object ());
+                if (entry.has_member ("retired_array_ids"))
+                    reconcile_retired_json_entries (current.get_root ().get_object (), entry.get_object_member ("retired_array_ids"), true);
                 return Json.to_string (current.get_root (), true) + "\n";
             }
             if (kind == "ini" || kind == "desktop" || kind == "gearlever" || kind == "mimeapps" || kind == "trinity-mimeapps") {
@@ -475,7 +570,7 @@ namespace WinQ4 {
                     flags |= KeyFileFlags.KEEP_TRANSLATIONS;
                 if (existing != "")
                     current.load_from_data (existing, existing.length, flags);
-                else if (kind == "desktop")
+                else if (kind == "desktop" && entry.has_member ("base_path"))
                     current.load_from_file ((entry.get_string_member ("base_path")).replace ("$HOME", Environment.get_home_dir ())
                         .replace ("$CONFIG", Environment.get_user_config_dir ())
                         .replace ("$DATA", Environment.get_user_data_dir ())
@@ -483,6 +578,11 @@ namespace WinQ4 {
                         .replace ("$LIBEXEC", Config.LIBEXEC_DIR), flags);
                 var target = new KeyFile ();
                 target.load_from_data (desired, desired.length, KeyFileFlags.NONE);
+                if (kind == "desktop" && entry.get_boolean_member_with_default ("unquote_simple_exec", false)) {
+                    var shell_safe_executable = new Regex ("^\"(/[a-zA-Z0-9_./+-]+)\"(?=\\s|$)");
+                    var command = target.get_string (KeyFileDesktop.GROUP, "Exec");
+                    target.set_string (KeyFileDesktop.GROUP, "Exec", shell_safe_executable.replace (command, -1, 0, "\\1"));
+                }
                 if (kind == "mimeapps" || kind == "trinity-mimeapps")
                     expand_mime_families (target);
                 if (kind == "trinity-mimeapps") {
@@ -513,6 +613,23 @@ namespace WinQ4 {
                             else
                                 current.set_string_list ("Removed Associations", type, removed);
                         }
+                    }
+                }
+                if (kind == "desktop" && current.has_group (KeyFileDesktop.GROUP) && current.has_key (KeyFileDesktop.GROUP, "Exec")) {
+                    var command = current.get_string (KeyFileDesktop.GROUP, "Exec");
+                    var interpreter = "/usr/bin/python3 ";
+                    var packaged_helper = "\"" + Config.LIBEXEC_DIR + "/trinity-shortcut-helper\" browser-tab ";
+                    var helper = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "trinity-shortcut-helper")
+                        .replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
+                    var account_helper = "\"" + helper + "\" browser-tab ";
+                    foreach (var prefix in new string[] { interpreter + account_helper, account_helper,
+                             interpreter + packaged_helper, packaged_helper }) {
+                        if (!command.has_prefix (prefix))
+                            continue;
+                        var separator = new Regex ("\\s--(?=\\s%[uUfF](?:\\s|$))");
+                        command = separator.replace (command.substring (prefix.length), -1, 0, "");
+                        current.set_string (KeyFileDesktop.GROUP, "Exec", command);
+                        break;
                     }
                 }
                 foreach (var group in target.get_groups ()) {
@@ -553,29 +670,6 @@ namespace WinQ4 {
                             current.set_string (group, key, command);
                         } else
                             current.set_value (group, key, target.get_value (group, key));
-                    }
-                }
-                if (kind == "desktop" && current.has_group (KeyFileDesktop.GROUP) && current.has_key (KeyFileDesktop.GROUP, "Exec")) {
-                    var command = current.get_string (KeyFileDesktop.GROUP, "Exec");
-                    var interpreter = "/usr/bin/python3 ";
-                    var packaged_helper = "\"" + Config.LIBEXEC_DIR + "/trinity-shortcut-helper\" browser-tab ";
-                    var legacy = command.has_prefix (interpreter) ? interpreter + packaged_helper : packaged_helper;
-                    var helper = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "trinity-shortcut-helper")
-                        .replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
-                    var launcher = interpreter + "\"" + helper + "\" browser-tab ";
-                    if (command.has_prefix (legacy)) {
-                        current.set_string (KeyFileDesktop.GROUP, "Exec", launcher + command.substring (legacy.length));
-                    } else if (entry.get_boolean_member_with_default ("launch_tab", false) && !command.has_prefix (launcher)) {
-                        var field_code = new Regex ("\\s%[uUfF](?:\\s|$)");
-                        MatchInfo match;
-                        if (field_code.match (command, 0, out match)) {
-                            int begin;
-                            int end;
-                            match.fetch_pos (0, out begin, out end);
-                            command = command.substring (0, begin) + " --" + command.substring (begin);
-                        } else
-                            command += " -- %U";
-                        current.set_string (KeyFileDesktop.GROUP, "Exec", launcher + command);
                     }
                 }
                 return current.to_data ();
@@ -632,7 +726,7 @@ namespace WinQ4 {
                     var ending = new Regex ("^" + Regex.escape_string (finish) + "\\r?$", RegexCompileFlags.MULTILINE);
                     MatchInfo end_match;
                     if (!ending.match_full (remaining, -1, content_begin, 0, out end_match))
-                        throw new IOError.INVALID_DATA ("The existing WinQ4 configuration block is incomplete.");
+                        throw new IOError.INVALID_DATA ("The existing XPQ4+ configuration block is incomplete.");
                     int content_end;
                     int end;
                     end_match.fetch_pos (0, out content_end, out end);
@@ -696,12 +790,14 @@ namespace WinQ4 {
                     }
                 } else
                     path = (entry.get_string_member ("path")).replace ("$TDE_CONFIG", TrinityDesktop.config_directory ())
+                        .replace ("$TDE_HOME", TrinityDesktop.home_directory ())
                         .replace ("$HOME", Environment.get_home_dir ())
                         .replace ("$CONFIG", Environment.get_user_config_dir ())
                         .replace ("$DATA", Environment.get_user_data_dir ())
                         .replace ("$STATE", Environment.get_user_state_dir ())
                         .replace ("$LIBEXEC", Config.LIBEXEC_DIR);
-                if (entry.get_boolean_member_with_default ("if_present", false) && !FileUtils.test (path, FileTest.EXISTS))
+                if ((entry.get_boolean_member_with_default ("if_present", false) && !FileUtils.test (path, FileTest.EXISTS)) ||
+                    (entry.has_member ("if_path_exists") && !FileUtils.test (entry.get_string_member ("if_path_exists"), FileTest.EXISTS)))
                     continue;
                 applicable_files++;
                 if (path.contains ("/vivaldi/") && FileUtils.test (Path.build_filename (Environment.get_user_config_dir (), "vivaldi", "SingletonLock"), FileTest.IS_SYMLINK))
@@ -783,6 +879,9 @@ namespace WinQ4 {
                             if (current.get_root ().get_node_type () != Json.NodeType.OBJECT)
                                 throw new IOError.INVALID_DATA ("The selected JSON configuration must contain an object.");
                             match = configuration_matches (current.get_root (), desired.get_root ());
+                            if (match && entry.has_member ("retired_array_ids"))
+                                match = !reconcile_retired_json_entries (current.get_root ().get_object (),
+                                    entry.get_object_member ("retired_array_ids"), false);
                         }
                         if (format == "vivaldi-profile") {
                             try {
@@ -820,9 +919,11 @@ namespace WinQ4 {
             FirefoxProfileLock? profile_lock = null;
             string? profile = null;
             string? vivaldi_stage = null;
-            bool refresh_trinity_associations = false;
+            var applications_directory = Path.build_filename (Environment.get_user_data_dir (), "applications");
+            bool refresh_trinity_applications = false;
             bool refresh_trinity_preferences = false;
-            bool refresh_trinity_window_rules = false;
+            bool refresh_trinity_panel = false;
+            bool refresh_trinity_window_manager = specification.get_boolean_member_with_default ("refresh_trinity_window_manager", false);
             bool replace_symlinks = specification.get_boolean_member_with_default ("replace_symlinks", false);
             try {
                 foreach (var node in specification.get_array_member ("files").get_elements ()) {
@@ -838,12 +939,14 @@ namespace WinQ4 {
                         path = path.replace ("$FIREFOX", profile);
                     } else
                         path = path.replace ("$TDE_CONFIG", TrinityDesktop.config_directory ())
+                        .replace ("$TDE_HOME", TrinityDesktop.home_directory ())
                         .replace ("$HOME", Environment.get_home_dir ())
                         .replace ("$CONFIG", Environment.get_user_config_dir ())
                         .replace ("$DATA", Environment.get_user_data_dir ())
                         .replace ("$STATE", Environment.get_user_state_dir ())
                         .replace ("$LIBEXEC", Config.LIBEXEC_DIR);
-                    if (entry.get_boolean_member_with_default ("if_present", false) && !FileUtils.test (path, FileTest.EXISTS))
+                    if ((entry.get_boolean_member_with_default ("if_present", false) && !FileUtils.test (path, FileTest.EXISTS)) ||
+                        (entry.has_member ("if_path_exists") && !FileUtils.test (entry.get_string_member ("if_path_exists"), FileTest.EXISTS)))
                         continue;
                     var destination = File.new_for_path (path);
                     var format = entry.get_string_member ("format");
@@ -942,8 +1045,15 @@ namespace WinQ4 {
                             destination.set_attribute_uint32 (FileAttribute.UNIX_MODE, 0700, FileQueryInfoFlags.NONE, cancellable);
                     } else {
                         string existing = "";
-                        if (destination.query_exists ())
-                            FileUtils.get_contents (path, out existing);
+                        string? etag = null;
+                        if (destination.query_exists ()) {
+                            if (format == "trinity-window-rule") {
+                                uint8[] content;
+                                destination.load_contents (cancellable, out content, out etag);
+                                existing = (string) content;
+                            } else
+                                FileUtils.get_contents (path, out existing);
+                        }
                         var merged = configured_content (entry, existing);
                         if (format == "vivaldi-profile") {
                             var configured = new Json.Parser ();
@@ -958,21 +1068,39 @@ namespace WinQ4 {
                             if (!vivaldi.has_member ("bookmarks"))
                                 vivaldi.set_object_member ("bookmarks", new Json.Object ());
                             var bookmark_settings = vivaldi.get_object_member ("bookmarks");
-                            var staged_bookmarks = staged_preferences.get_object_member ("vivaldi").get_object_member ("bookmarks");
+                            var staged_vivaldi = staged_preferences.get_object_member ("vivaldi");
+                            var staged_bookmarks = staged_vivaldi.get_object_member ("bookmarks");
                             foreach (var key in new string[] { "language", "version" })
                                 bookmark_settings.set_member (key, staged_bookmarks.get_member (key).copy ());
+                            var panels = vivaldi.get_object_member ("panels");
+                            if (!panels.has_member ("web"))
+                                panels.set_object_member ("web", new Json.Object ());
+                            var web_panels = panels.get_object_member ("web");
+                            var staged_web_panels = staged_vivaldi.get_object_member ("panels").get_object_member ("web");
+                            foreach (var key in new string[] { "elements", "removed_elements" })
+                                web_panels.set_member (key, staged_web_panels.get_member (key).copy ());
+                            var removed_panels = new GenericSet<string> (str_hash, str_equal);
+                            foreach (var item in web_panels.get_array_member ("removed_elements").get_elements ())
+                                removed_panels.add (item.get_object ().get_string_member ("id"));
+                            var toolbar = vivaldi.get_object_member ("toolbars").get_array_member ("panel");
+                            for (uint index = toolbar.get_length (); index > 0; index--) {
+                                if (removed_panels.contains (toolbar.get_string_element (index - 1)))
+                                    toolbar.remove_element (index - 1);
+                            }
                             merged = Json.to_string (configured.get_root (), true) + "\n";
                         }
-                        destination.replace_contents (merged.data, null, false,
+                        destination.replace_contents (merged.data, etag, false,
                             replace_symlink ? FileCreateFlags.REPLACE_DESTINATION : FileCreateFlags.NONE, null, cancellable);
                     }
                     output ("Updated " + path);
-                    refresh_trinity_associations = refresh_trinity_associations || format == "trinity-mimeapps";
+                    refresh_trinity_applications = refresh_trinity_applications || format == "trinity-mimeapps" ||
+                        (path.has_suffix (".desktop") && Path.get_dirname (path) == applications_directory);
                     refresh_trinity_preferences = refresh_trinity_preferences || format == "trinity-ini";
-                    refresh_trinity_window_rules = refresh_trinity_window_rules || format == "trinity-window-rule";
+                    refresh_trinity_panel = refresh_trinity_panel || entry.has_member ("bourbon_browser");
+                    refresh_trinity_window_manager = refresh_trinity_window_manager || format == "trinity-window-rule";
                 }
                 if (Environment.get_variable ("TDE_FULL_SESSION") == "true") {
-                    if (refresh_trinity_associations) {
+                    if (refresh_trinity_applications) {
                         string[] search_directories = Environment.get_system_data_dirs ();
                         foreach (var directory in flatpak_export_directories ()) {
                             if (!(directory in search_directories))
@@ -983,11 +1111,17 @@ namespace WinQ4 {
                     }
                     if (refresh_trinity_preferences)
                         yield run_process ({ "/opt/trinity/bin/dcop", "tdelauncher", "tdelauncher", "reparseConfiguration" }, cancellable);
-                    if (refresh_trinity_window_rules)
+                    if (refresh_trinity_panel)
+                        yield run_process (TrinityDesktop.PANEL_RESTART, cancellable, true, false);
+                    if (specification.get_boolean_member_with_default ("refresh_trinity_screensaver", false))
+                        yield run_process ({ "/opt/trinity/bin/dcop", "--no-user-time", "kdesktop", "KScreensaverIface", "configure" }, cancellable);
+                    if (refresh_trinity_window_manager)
                         yield run_process (TrinityDesktop.WINDOW_MANAGER_RELOAD, cancellable, true, false);
                     if (specification.get_boolean_member_with_default ("refresh_trinity_fonts", false) &&
                         FileUtils.test (TrinityDesktop.CONTROL_HELPER, FileTest.IS_EXECUTABLE))
                         yield run_process ({ TrinityDesktop.CONTROL_HELPER, "--reload-fonts" }, cancellable);
+                    if (specification.get_boolean_member_with_default ("refresh_trinity_desktop_behavior", false))
+                        yield run_process ({ TrinityDesktop.CONTROL_HELPER, "--reload-desktop-behavior" }, cancellable);
                 }
             } finally {
                 profile_lock = null;

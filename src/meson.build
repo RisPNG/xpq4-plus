@@ -1,6 +1,26 @@
 config_source = configure_file(input: 'config.vala.in', output: 'config.vala', configuration: configuration)
+nautilus_dbus = shared_module('winq4-nautilus-dbus-module', 'nautilus-dbus.c', name_prefix: '',
+  dependencies: [dependency('gio-2.0')])
+nautilus_dbus_payload = custom_target('Nautilus D-Bus module payload',
+  input: nautilus_dbus, output: 'winq4-nautilus-dbus.so',
+  command: [find_program('cp'), '@INPUT@', '@OUTPUT@'])
+
+status_notifier_menu = dependency('dbusmenu-gtk3-0.4')
+status_notifier_includes = status_notifier_menu.get_variable(pkgconfig: 'includedir')
+status_notifier_host = executable('winq4-status-notifier-host', files(
+  'vendor/snixembed/main.vala', 'vendor/snixembed/proxyicon.vala', 'vendor/snixembed/proxyserver.vala',
+  'vendor/snixembed/statusnotifieritem.vala', 'vendor/snixembed/statusnotifierwatcher.vala',
+  'vendor/snixembed/version.vala'),
+  include_directories: include_directories(status_notifier_includes / 'libdbusmenu-glib-0.4',
+    status_notifier_includes / 'libdbusmenu-gtk3-0.4', is_system: true),
+  dependencies: [dependency('gtk+-3.0'), dependency('gio-2.0'), meson.get_compiler('c').find_library('dbusmenu-gtk3')],
+  vala_args: ['--pkg', 'Dbusmenu-0.4', '--pkg', 'DbusmenuGtk3-0.4'])
+status_notifier_payload = custom_target('StatusNotifierItem host binary',
+  input: status_notifier_host, output: 'winq4-status-notifier-host.bin',
+  command: [find_program('cp'), '@INPUT@', '@OUTPUT@'])
 core_resources = gnome.compile_resources('winq4-core-resources', files('winq4-core.gresource.xml'),
-  source_dir: meson.current_source_dir(), c_name: 'winq4_core', export: true)
+  source_dir: [meson.current_source_dir(), meson.current_build_dir()],
+  dependencies: [nautilus_dbus_payload, status_notifier_payload], c_name: 'winq4_core', export: true)
 
 core_sources = files(
   'core/option.vala', 'core/catalogue.vala', 'core/change-plan.vala', 'core/setup-session.vala',
@@ -8,7 +28,7 @@ core_sources = files(
   'core/operations/menu-entries.vala', 'core/operations/trinity-desktop-layout.vala',
   'core/operations/packages.vala', 'core/operations/upstream-installs.vala',
   'core/operations/trinity-desktop.vala', 'core/operations/trinity-theme.vala',
-  'core/operations/trinity-window-drag.vala')
+  'core/operations/trinity-window-drag.vala', 'core/operations/trinity-window-placement.vala')
 core_library = static_library('winq4-core', core_sources, config_source,
   dependencies: common_dependencies, vala_args: ['--pkg=posix'],
   vala_header: 'winq4-core.h', vala_vapi: 'winq4-core.vapi', install: false)
@@ -39,8 +59,8 @@ trinity_control_moc = custom_target('Trinity control metadata',
   command: [find_program('tqmoc'), '@INPUT@', '-o', '@OUTPUT@'])
 executable('winq4-trinity-control', trinity_control_source, trinity_control_moc,
   include_directories: include_directories(tde_include, is_system: true),
-  dependencies: [dependency('tqt'), cpp.find_library('tdecore', dirs: [tde_libdir]),
-    cpp.find_library('tdeui', dirs: [tde_libdir])],
+  dependencies: [dependency('tqt'), dependency('xrandr'), cpp.find_library('tdecore', dirs: [tde_libdir]),
+    cpp.find_library('tdeui', dirs: [tde_libdir]), cpp.find_library('DCOP', dirs: [tde_libdir])],
   override_options: ['cpp_std=c++17'],
   install: true, install_dir: get_option('libexecdir') / 'winq4')
 shared_module('winq4_start_panelapplet', 'trinity-start-button.cpp', name_prefix: '',

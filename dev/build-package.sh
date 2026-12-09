@@ -6,7 +6,7 @@ cd "$project_dir"
 commit=$(git rev-parse "${GITHUB_SHA:-HEAD}^{commit}")
 test "$(git rev-parse HEAD)" = "$commit"
 source_epoch=$(git show -s --format=%ct "$commit")
-repository=${GITHUB_REPOSITORY:-RisPNG/winq4}
+repository=${GITHUB_REPOSITORY:-RisPNG/xpq4-plus}
 ref=${GITHUB_REF:-refs/heads/main}
 if [[ "$ref" == refs/tags/* ]]; then
     tag=${ref#refs/tags/}

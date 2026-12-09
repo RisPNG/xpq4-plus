@@ -233,7 +233,7 @@ namespace WinQ4 {
         private void populate_features () {
             Gtk.TreeIter root;
             choices.append (out root, null);
-            choices.set (root, Column.TITLE, "WinQ4", Column.CATEGORY, "all");
+            choices.set (root, Column.TITLE, Config.APP_NAME, Column.CATEGORY, "all");
             foreach (string category_id in CATEGORY_IDS) {
                 bool group_added = false;
                 Gtk.TreeIter parent = {};
@@ -497,7 +497,7 @@ namespace WinQ4 {
                 return;
             }
             if (option == null) {
-                var title = category == "all" ? "WinQ4" : category_name (category);
+                var title = category == "all" ? Config.APP_NAME : category_name (category);
                 details_label.set_markup (Markup.printf_escaped ("<b>%s</b>\n\n%s", title,
                     _("Choose an action for the entire feature, or expand it to choose changes individually.")));
                 return;

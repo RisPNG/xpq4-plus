@@ -8,13 +8,13 @@
         <attribute name="action">app.refresh</attribute>
       </item>
       <item>
-        <attribute name="label" translatable="yes">_About WinQ4</attribute>
+        <attribute name="label" translatable="yes">_About XPQ4+</attribute>
         <attribute name="action">app.about</attribute>
       </item>
     </section>
   </menu>
   <template class="WinQ4Window" parent="GtkApplicationWindow">
-    <property name="title" translatable="yes">WinQ4 Setup</property>
+    <property name="title" translatable="yes">XPQ4+ Setup</property>
     <property name="icon-name">com.rispeng.WinQ4</property>
     <property name="width-request">360</property>
     <property name="height-request">360</property>

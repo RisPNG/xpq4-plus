@@ -1,26 +1,105 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/python3
+import fcntl
+import os
+from pathlib import Path
+import select
+import signal
+import subprocess
+import sys
 
-[ "${TDE_FULL_SESSION:-}" = true ] && [ -n "${DISPLAY:-}" ] || exit 0
-display=${DISPLAY##*:}
-display=${display%%.*}
-runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-lock="$runtime/winq4-super-menu-$display.lock"
-if [ "${1:-}" = --status ]; then
-    [ -f "$lock" ] || exit 0
-    /usr/bin/flock -n -E 75 "$lock" /bin/true || {
-        [ "$?" -eq 75 ] || exit 1
-        printf 'running\n'
-    }
-    exit 0
-fi
+from Xlib import X, XK, display
+from Xlib.ext import ge, xinput
+from Xlib.protocol import rq
 
-menu=$(/opt/trinity/bin/kreadconfig --file kdeglobals --group 'Global Shortcuts' --key 'Popup Launch Menu')
-case ";$menu;" in
-    *';Super_L;'*) exit 0 ;;
-    *';Ctrl+Escape;'*) ;;
-    *) exit 0 ;;
-esac
 
-exec /usr/bin/flock -n -E 0 -F "$lock" \
-    /usr/bin/xcape -d -t 0 -e 'Super_L=Control_L|Escape' >/dev/null 2>&1
+def retire_legacy_listener(lock):
+    identity = os.fstat(lock)
+    device = (os.major(identity.st_dev), os.minor(identity.st_dev))
+    for entry in Path("/proc/locks").read_text().splitlines():
+        fields = entry.split()
+        if fields[1:4] != ["FLOCK", "ADVISORY", "WRITE"]:
+            continue
+        major, minor, inode = fields[5].split(":")
+        if (int(major, 16), int(minor, 16)) != device or int(inode) != identity.st_ino:
+            continue
+        process = Path("/proc") / fields[4]
+        try:
+            with os.fdopen(os.pidfd_open(int(fields[4])), "rb") as handle:
+                command = (process / "cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+                if (command != [b"/usr/bin/xcape", b"-d", b"-t", b"0", b"-e", b"Super_L", b"Control_L", b"Escape"] or
+                        os.readlink(process / "exe") != "/usr/bin/xcape"):
+                    return
+                signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
+                select.select([handle], [], [], 1)
+        except (FileNotFoundError, PermissionError, ProcessLookupError):
+            pass
+        return
+
+
+if os.environ.get("TDE_FULL_SESSION") != "true" or not os.environ.get("DISPLAY"):
+    sys.exit()
+
+connection = display.Display()
+root = connection.screen().root
+lease = connection.intern_atom("_WINQ4_SUPER_MENU")
+if sys.argv[1:] == ["--status"]:
+    print("running" if connection.get_selection_owner(lease) != X.NONE else "stopped")
+    connection.close()
+    sys.exit()
+
+display_number = connection.get_display_name().rsplit(":", 1)[-1].split(".", 1)[0]
+runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+lock = os.open(runtime / f"winq4-super-menu-{display_number}.lock", os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW, 0o600)
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    retire_legacy_listener(lock)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit()
+
+input_opcode = connection.query_extension(xinput.extname).major_opcode
+xinput.XIQueryVersion(display=connection.display, opcode=input_opcode, major_version=2, minor_version=2)
+for event_type in (xinput.RawKeyPress, xinput.RawKeyRelease, xinput.RawButtonPress):
+    connection.ge_add_event_data(input_opcode, event_type,
+                                 rq.Struct(rq.Card16("deviceid"), rq.Card32("time"), rq.Card32("detail")))
+root.xinput_select_events([(xinput.AllMasterDevices,
+                            xinput.RawKeyPressMask | xinput.RawKeyReleaseMask | xinput.RawButtonPressMask)])
+holder = root.create_window(0, 0, 1, 1, 0, 0, X.InputOnly, X.CopyFromParent)
+holder.set_selection_owner(lease, X.CurrentTime)
+connection.sync()
+
+super_key = connection.keysym_to_keycode(XK.string_to_keysym("Super_L"))
+keymap = connection.query_keymap()
+held = {key for key in range(8, 256) if keymap[key // 8] & (1 << (key % 8))}
+solo = False
+while True:
+    event = connection.next_event()
+    if event.type == X.SelectionClear and event.atom == lease:
+        break
+    if event.type != ge.GenericEventCode or event.extension != input_opcode:
+        continue
+    if event.evtype == xinput.RawButtonPress:
+        solo = False
+        continue
+
+    key = event.data.detail
+    if event.evtype == xinput.RawKeyPress:
+        if key == super_key and key not in held:
+            solo = not held
+        elif key != super_key:
+            solo = False
+        held.add(key)
+    elif event.evtype == xinput.RawKeyRelease:
+        held.discard(key)
+        if key != super_key:
+            continue
+        if solo and root.grab_keyboard(False, X.GrabModeAsync, X.GrabModeAsync, X.CurrentTime) == X.GrabSuccess:
+            connection.ungrab_keyboard(X.CurrentTime)
+            connection.sync()
+            try:
+                subprocess.run(["/opt/trinity/bin/dcop", "kicker", "kicker", "showKMenu"], check=False, timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+        solo = False

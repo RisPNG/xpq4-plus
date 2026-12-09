@@ -182,7 +182,7 @@ namespace WinQ4 {
             open_trinity_progress ();
             approval_label.visible = false;
             heading.label = _("Applying changes");
-            summary_label.label = _("Please wait while WinQ4 applies your changes.");
+            summary_label.label = _("Please wait while XPQ4+ applies your changes.");
             current_label.label = _("Preparing setup…");
             var window = get_toplevel () as Gtk.Window;
             if (window != null)
@@ -221,7 +221,7 @@ namespace WinQ4 {
                     summary_label.label = _("Successful changes were verified. Review the remaining choices to try again.");
                 } else {
                     heading.label = _("Changes complete");
-                    summary_label.label = _("WinQ4 completed and verified every change in this plan.");
+                    summary_label.label = _("XPQ4+ completed and verified every change in this plan.");
                 }
             } catch (Error error) {
                 heading.label = failure_count > 0

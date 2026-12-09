@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=DVD Video
+Type=Application
+Exec=$LIBEXEC/winq4-video-screensaver
+Icon=tdescreensaver
+Actions=InWindow;Root;
+NoDisplay=true
+
+[Desktop Action InWindow]
+Name=Display in specified window
+Exec=$LIBEXEC/winq4-video-screensaver %w
+NoDisplay=true
+
+[Desktop Action Root]
+Name=Display in screen saver window
+Exec=$LIBEXEC/winq4-video-screensaver %w
+NoDisplay=true

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Run Command...
+Icon=system-run
+Exec=/opt/trinity/bin/dcop kdesktop KDesktopIface popupExecuteCommand
+NoDisplay=true
+OnlyShowIn=TDE;

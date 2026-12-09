@@ -4,6 +4,8 @@ namespace WinQ4 {
         private const string[] ENGLISH_LOCALES = { "en_GB", "en_US" };
         private const string LOCALE_GENERATION = "/etc/locale.gen";
         private const string NMCLI = "/usr/bin/nmcli";
+        private const string XORG_INPUT_PREFIX = "/etc/X11/xorg.conf.d/90-winq4-";
+        private const string LIBINPUT_PACKAGE = "xserver-xorg-input-libinput";
         private const string APT_SNAPSHOT_HOOK = "DPkg::Pre-Install-Pkgs { \"%s\"; };\nDPkg::Tools::Options::%s::Version \"2\";\n";
         private const string RECOVERY_START_UNIT = "[Unit]\nDescription=Initialise Timeshift scheduling\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nBefore=cron.service\n\n[Service]\nType=oneshot\nExecStart=%s\nRemainAfterExit=yes\n\n[Install]\nWantedBy=multi-user.target\n";
         private const string GRUB_SNAPSHOT_UNIT = "[Unit]\nDescription=Update GRUB Timeshift snapshot entries\nConditionPathExists=/etc/timeshift/timeshift.json\nConditionKernelCommandLine=!boot=live\nConditionKernelCommandLine=!boot=casper\nConditionKernelCommandLine=!overlayroot=tmpfs:recurse=0\nAfter=winq4-recovery-start.service\n\n[Service]\nType=simple\nTimeoutStartSec=5min\nEnvironment=\"PATH=/usr/sbin:/usr/bin:/sbin:/bin\"\nEnvironmentFile=/etc/default/grub-btrfs/config\nExecStart=%s --syslog --timeshift-auto\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n";
@@ -37,13 +39,20 @@ namespace WinQ4 {
                         case "system-timesync":
                         case "system-wifi-autoconnect":
                         case "system-en-locales":
+                        case "system-mouse-flat":
+                        case "system-touchpad-two-finger":
                         case "system-monitor-controls":
                         case "system-passwordless-admin":
                         case "recovery-timeshift":
                         case "recovery-grub-snapshots":
                         case "browsers-vivaldi-install":
                         case "development-vscode":
+                        case "development-sublime-text":
                         case "development-pacstall":
+                        case "apps-shotcake":
+                        case "apps-sunshine-package":
+                        case "apps-zerotier":
+                        case "apps-porthouse":
                         case "system-default-browser":
                         case "system-default-terminal":
                         case "system-default-editor":
@@ -87,6 +96,29 @@ namespace WinQ4 {
                 plan.set_string_member ("state", selection.state);
                 plan.set_string_member ("current", selection.current);
                 plan.set_string_member ("details", selection.details);
+            } else if (specification.has_member ("xorg_input")) {
+                if (execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", LIBINPUT_PACKAGE}, false, false).strip () != "installed")
+                    packages.add_string_element (LIBINPUT_PACKAGE);
+                files.add_string_element (XORG_INPUT_PREFIX + specification.get_string_member ("xorg_input") + ".conf");
+            } else if (specification.has_member ("apt_repository")) {
+                var repository = specification.get_object_member ("apt_repository");
+                packages.add_string_element (repository.get_string_member ("package"));
+                if (!apt_repository_configured (repository)) {
+                    files.add_string_element ("/etc/apt/keyrings/winq4-%s.asc".printf (repository.get_string_member ("key")));
+                    files.add_string_element ("/etc/apt/sources.list.d/%s.sources".printf (repository.get_string_member ("source")));
+                }
+            } else if (specification.get_string_member ("kind") == "system" && specification.has_member ("upstream")) {
+                var artifact = upstream_release (specification.get_string_member ("upstream"));
+                if (!release_package_installed (artifact)) {
+                    packages.add_string_element ("curl");
+                    packages.add_string_element ("ca-certificates");
+                    services.add_string_element ("Install verified %s %s package".printf (artifact.get_string_member ("package"),
+                        artifact.get_string_member ("package_version")));
+                }
+                if (artifact.has_member ("services")) {
+                    foreach (var unit in artifact.get_array_member ("services").get_elements ())
+                        services.add_string_element ("Enable and start " + unit.get_string ());
+                }
             } else {
                 switch (id) {
                     case "system-zram":
@@ -146,16 +178,6 @@ namespace WinQ4 {
                         files.add_string_element ("/etc/default/grub.d/99-winq4-snapshots.cfg");
                         files.add_string_element ("/etc/systemd/system/winq4-grub-btrfsd.service");
                         services.add_string_element ("Rebuild initramfs and GRUB; keep Timeshift snapshot entries updated");
-                        break;
-                    case "browsers-vivaldi-install":
-                        packages.add_string_element ("vivaldi-stable");
-                        files.add_string_element ("/etc/apt/keyrings/winq4-vivaldi.asc");
-                        files.add_string_element ("/etc/apt/sources.list.d/vivaldi.sources");
-                        break;
-                    case "development-vscode":
-                        packages.add_string_element ("code");
-                        files.add_string_element ("/etc/apt/keyrings/winq4-microsoft.asc");
-                        files.add_string_element ("/etc/apt/sources.list.d/vscode.sources");
                         break;
                     case "desktop-xpq4-luna":
                         services.add_string_element ("Install XPQ4 through Q4OS Setup if it is absent");
@@ -226,6 +248,46 @@ namespace WinQ4 {
                 result.set_string_member ("details", selection.details);
                 result.set_string_member ("removal_state", selection.removal_state);
                 result.set_string_member ("removal_details", selection.removal_details);
+                return result;
+            }
+            if (specification.has_member ("xorg_input")) {
+                var name = specification.get_string_member ("xorg_input") + ".conf";
+                var path = XORG_INPUT_PREFIX + name;
+                var desired = resources_lookup_data ("/com/rispeng/WinQ4/input/" + name, ResourceLookupFlags.NONE);
+                bool configured = FileUtils.test (path, FileTest.IS_REGULAR) &&
+                    File.new_for_path (path).load_bytes ().compare (desired) == 0 &&
+                    execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", LIBINPUT_PACKAGE}, false, false).strip () == "installed";
+                result.set_string_member ("state", configured ? "matching" : "different");
+                result.set_string_member ("current", configured ? "Xorg input defaults are saved" : "The Xorg input defaults are not configured");
+                result.set_string_member ("details", "Restart the X session to apply the defaults to currently connected devices.");
+                return result;
+            }
+            if (specification.has_member ("apt_repository")) {
+                var repository = specification.get_object_member ("apt_repository");
+                var package = repository.get_string_member ("package");
+                bool installed = execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", package}, false, false).strip () == "installed";
+                bool configured = installed && apt_repository_configured (repository);
+                result.set_string_member ("state", configured ? "matching" : installed ? "partial" : "different");
+                result.set_string_member ("current", configured ? "Installed" : installed ? "Installed; the vendor APT source is missing" : "Not installed");
+                result.set_string_member ("details", "Installs from the vendor's signed APT repository, which remains available for normal updates.");
+                return result;
+            }
+            if (specification.get_string_member ("kind") == "system" && specification.has_member ("upstream")) {
+                if (!supports_trixie_amd64 ()) {
+                    result.set_string_member ("state", "unavailable");
+                    result.set_string_member ("current", "The verified package requires Debian 13 or Q4OS based on Debian 13 on x86-64");
+                    return result;
+                }
+                var artifact = upstream_release (specification.get_string_member ("upstream"));
+                var installed = release_package_installed (artifact);
+                string[] units = {};
+                if (artifact.has_member ("services")) {
+                    foreach (var unit in artifact.get_array_member ("services").get_elements ())
+                        units += unit.get_string ();
+                }
+                var configured = installed && services_ready (units, units, execute);
+                result.set_string_member ("state", configured ? "matching" : installed ? "partial" : "different");
+                result.set_string_member ("current", configured ? "Installed and configured" : installed ? "Installed; autostart needs configuring" : "The verified release is not installed");
                 return result;
             }
             bool matching = false;
@@ -371,12 +433,6 @@ namespace WinQ4 {
                                services_ready ({"winq4-grub-btrfsd.service"}, {"winq4-grub-btrfsd.service"}, execute);
                     result.set_string_member ("details", "Root writes in a snapshot preview stay in RAM. Separately mounted home, EFI, logs and caches remain writable; use Timeshift Restore for a permanent rollback.");
                     break;
-                case "browsers-vivaldi-install":
-                case "development-vscode":
-                    var package = id == "development-vscode" ? "code" : "vivaldi-stable";
-                    matching = execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}", package}, false, false).strip () == "installed";
-                    result.set_string_member ("details", "Installs from the vendor's signed APT repository, which remains available for normal updates.");
-                    break;
                 case "desktop-xpq4-luna":
                     matching = xpq4_installed ();
                     if (!matching && !xpq4_install_supported ()) {
@@ -436,6 +492,22 @@ namespace WinQ4 {
             FileUtils.get_contents ("/proc/cmdline", out command_line);
             if (command_line.contains ("boot=live") || command_line.contains ("boot=casper") || command_line.contains ("overlayroot="))
                 throw new IOError.NOT_SUPPORTED ("Boot the installed system before applying administrator operations");
+            if (specification.get_string_member ("kind") == "system" && specification.has_member ("upstream")) {
+                if (!supports_trixie_amd64 ())
+                    throw new IOError.NOT_SUPPORTED ("The verified package requires Debian 13 or Q4OS based on Debian 13 on x86-64");
+                var artifact = upstream_release (specification.get_string_member ("upstream"));
+                if (!release_package_installed (artifact)) {
+                    install_system_packages ({"curl", "ca-certificates"});
+                    install_verified_release (artifact, false);
+                }
+                if (artifact.has_member ("services")) {
+                    string[] command = {"/usr/bin/systemctl", "enable", "--now"};
+                    foreach (var unit in artifact.get_array_member ("services").get_elements ())
+                        command += unit.get_string ();
+                    execute (command, true, true);
+                }
+                return;
+            }
             if (specification.get_string_member ("kind") == "apt") {
                 var selection = new DebianPackages (specification, execute);
                 if (removing) {
@@ -533,39 +605,20 @@ namespace WinQ4 {
                 }
             }
             var plan = plan ();
-            if (id == "browsers-vivaldi-install" || id == "development-vscode") {
-                var vendor = id == "development-vscode" ? "microsoft" : "vivaldi";
-                var source = id == "development-vscode" ? "vscode" : "vivaldi";
-                var address = id == "development-vscode" ? "https://packages.microsoft.com/repos/code" : "https://repo.vivaldi.com/stable/deb";
-                bool configured = false;
-                var sources = Dir.open ("/etc/apt/sources.list.d");
-                string? name;
-                while ((name = sources.read_name ()) != null) {
-                    if (!name.has_suffix (".list") && !name.has_suffix (".sources"))
-                        continue;
-                    string contents;
-                    FileUtils.get_contents (Path.build_filename ("/etc/apt/sources.list.d", name), out contents);
-                    if (name.has_suffix (".list")) {
-                        configured = configured || Regex.match_simple ("^\\s*deb\\s+(?:\\[[^\\]]+\\]\\s+)?" + Regex.escape_string (address) + "(?:/|\\s|$)", contents, RegexCompileFlags.MULTILINE);
-                    } else {
-                        foreach (var stanza in Regex.split_simple ("\\n\\s*\\n", contents)) {
-                            if (!Regex.match_simple ("^Enabled:\\s*no\\s*$", stanza, RegexCompileFlags.MULTILINE | RegexCompileFlags.CASELESS) &&
-                                Regex.match_simple ("^Types:\\s+deb(?:\\s|$)", stanza, RegexCompileFlags.MULTILINE))
-                                configured = configured || Regex.match_simple ("^URIs:\\s+" + Regex.escape_string (address) + "(?:/|\\s|$)", stanza, RegexCompileFlags.MULTILINE);
-                        }
-                    }
-                }
-                if (FileUtils.test ("/etc/apt/sources.list", FileTest.EXISTS)) {
-                    string contents;
-                    FileUtils.get_contents ("/etc/apt/sources.list", out contents);
-                    configured = configured || Regex.match_simple ("^\\s*deb\\s+(?:\\[[^\\]]+\\]\\s+)?" + Regex.escape_string (address) + "(?:/|\\s|$)", contents, RegexCompileFlags.MULTILINE);
-                }
-                if (!configured) {
+            if (specification.has_member ("apt_repository")) {
+                var repository = specification.get_object_member ("apt_repository");
+                var vendor = repository.get_string_member ("key");
+                var source = repository.get_string_member ("source");
+                var address = repository.get_string_member ("uri");
+                if (!apt_repository_configured (repository)) {
                     var bytes = resources_lookup_data ("/com/rispeng/WinQ4/keys/%s.asc".printf (vendor), ResourceLookupFlags.NONE);
                     var key_path = "/etc/apt/keyrings/winq4-%s.asc".printf (vendor);
+                    var suite = repository.get_string_member ("suite");
+                    var components = repository.get_string_member_with_default ("components", "");
                     replace_configuration (key_path, (string) bytes.get_data (), 0644);
                     replace_configuration ("/etc/apt/sources.list.d/%s.sources".printf (source),
-                        "Types: deb\nURIs: %s\nSuites: stable\nComponents: main\nSigned-By: %s\n".printf (address, key_path), 0644);
+                        "Types: deb\nURIs: %s\nSuites: %s\n%sSigned-By: %s\n".printf (address, suite,
+                            components == "" ? "" : "Components: %s\n".printf (components), key_path), 0644);
                 }
             }
             string[] packages = {};
@@ -573,6 +626,13 @@ namespace WinQ4 {
                 packages += node.get_string ();
             if (packages.length > 0)
                 install_system_packages (packages);
+            if (specification.has_member ("xorg_input")) {
+                var name = specification.get_string_member ("xorg_input") + ".conf";
+                var contents = resources_lookup_data ("/com/rispeng/WinQ4/input/" + name, ResourceLookupFlags.NONE);
+                replace_configuration (XORG_INPUT_PREFIX + name, (string) contents.get_data (), 0644);
+                stdout.printf ("Xorg input defaults saved. Restart the X session to apply them to connected devices.\n");
+                return;
+            }
             switch (id) {
                 case "system-zram":
                     replace_configuration ("/etc/systemd/zram-generator.conf.d/50-winq4.conf", "[zram0]\n", 0644);
@@ -617,7 +677,7 @@ namespace WinQ4 {
                     var packaged_start = Path.build_filename (Config.LIBEXEC_DIR, "recovery-start");
                     foreach (var script in new string[] {packaged_hook, packaged_start}) {
                         if (!recovery_script_ready (script))
-                            throw new IOError.PERMISSION_DENIED ("Reinstall WinQ4 to restore the packaged recovery script: %s", script);
+                            throw new IOError.PERMISSION_DENIED ("Reinstall XPQ4+ to restore the packaged recovery script: %s", script);
                     }
                     string hook_script, boot_script;
                     FileUtils.get_contents (packaged_hook, out hook_script);
@@ -682,34 +742,10 @@ namespace WinQ4 {
                     break;
                 case "desktop-xpq4-luna":
                 case "development-pacstall":
-                    var inputs = resources_lookup_data ("/com/rispeng/WinQ4/upstreams.json", ResourceLookupFlags.NONE);
-                    var manifest = new Json.Parser ();
-                    manifest.load_from_data ((string) inputs.get_data (), (ssize_t) inputs.get_size ());
                     var xpq4 = id == "desktop-xpq4-luna";
-                    var artifact = manifest.get_root ().get_object ().get_object_member ("artifacts")
-                        .get_object_member (xpq4 ? "xpq4-trinity" : "pacstall");
-                    var temporary = DirUtils.make_tmp ("winq4-installer-XXXXXX");
-                    var archive = Path.build_filename (temporary, xpq4 ? "setup_xpq4-trinity.qsi" : "pacstall.deb");
-                    try {
-                        execute ({"/usr/bin/curl", "--fail", "--location", "--proto", "=https", "--tlsv1.2",
-                            "--connect-timeout", "15", "--max-time", "90", "--max-filesize", artifact.get_int_member ("bytes").to_string (),
-                            "--output", archive, artifact.get_string_member ("url")}, true, true);
-                        var file = File.new_for_path (archive);
-                        uint8[] contents;
-                        file.load_contents (null, out contents, null);
-                        var checksum = Checksum.compute_for_data (ChecksumType.SHA256, contents);
-                        if (checksum != artifact.get_string_member ("sha256"))
-                            throw new IOError.INVALID_DATA ("The %s installer failed SHA-256 verification", xpq4 ? "XPQ4" : "Pacstall");
-                        if (xpq4) {
-                            execute ({"/usr/bin/qsinst", archive}, true, true);
-                            if (!xpq4_installed ())
-                                throw new IOError.FAILED ("Q4OS Setup did not install XPQ4 Windows XP Luna");
-                        } else
-                            execute ({"/usr/bin/apt-get", "--yes", "--no-remove", "-o", "Dpkg::Options::=--force-confold", "install", archive}, true, true);
-                    } finally {
-                        FileUtils.unlink (archive);
-                        DirUtils.remove (temporary);
-                    }
+                    install_verified_release (upstream_release (xpq4 ? "xpq4-trinity" : "pacstall"), xpq4);
+                    if (xpq4 && !xpq4_installed ())
+                        throw new IOError.FAILED ("Q4OS Setup did not install XPQ4 Windows XP Luna");
                     break;
                 case "development-homebrew":
                     var prefix = File.new_for_path ("/home/linuxbrew/.linuxbrew");
@@ -773,6 +809,62 @@ namespace WinQ4 {
             return FileUtils.test ("/etc/q4os/q4base.conf", FileTest.IS_REGULAR) &&
                 FileUtils.test ("/usr/bin/qsinst", FileTest.IS_EXECUTABLE) &&
                 FileUtils.test ("/opt/trinity/bin/ktheme_setter", FileTest.IS_EXECUTABLE);
+        }
+
+        private static Json.Object upstream_release (string name) throws Error {
+            var bytes = resources_lookup_data ("/com/rispeng/WinQ4/upstreams.json", ResourceLookupFlags.NONE);
+            var manifest = new Json.Parser ();
+            manifest.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            return manifest.get_root ().get_object ().get_object_member ("artifacts").get_object_member (name);
+        }
+
+        private static bool apt_repository_configured (Json.Object repository) throws Error {
+            var address = repository.get_string_member ("uri");
+            var suite = repository.get_string_member ("suite");
+            var index_base = address + (suite.has_suffix ("/") ? "/" + suite : "/dists/" + suite + "/");
+            var sources = execute ({"/usr/bin/apt-get", "indextargets", "--no-release-info", "--format", "$(BASE_URI)",
+                "Identifier: Packages"}, false, true);
+            return index_base in sources.split ("\n");
+        }
+
+        private static bool supports_trixie_amd64 () throws Error {
+            string release;
+            FileUtils.get_contents ("/etc/os-release", out release);
+            return Regex.match_simple ("^VERSION_CODENAME=(?:trixie|\"trixie\"|'trixie')$", release, RegexCompileFlags.MULTILINE) &&
+                execute ({"/usr/bin/dpkg", "--print-architecture"}, false, true).strip () == "amd64";
+        }
+
+        private static bool release_package_installed (Json.Object artifact) throws Error {
+            var status = execute ({"/usr/bin/dpkg-query", "--show", "--showformat=${db:Status-Status}\t${Version}",
+                artifact.get_string_member ("package")}, false, false).strip ().split ("\t", 2);
+            if (status.length != 2 || status[0] != "installed")
+                return false;
+            var comparison = new Subprocess.newv ({"/usr/bin/dpkg", "--compare-versions", status[1], "ge",
+                artifact.get_string_member ("package_version")}, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
+            comparison.wait ();
+            return comparison.get_successful ();
+        }
+
+        private static void install_verified_release (Json.Object artifact, bool xpq4) throws Error {
+            var temporary = DirUtils.make_tmp ("winq4-installer-XXXXXX");
+            var archive = Path.build_filename (temporary, xpq4 ? "setup_xpq4-trinity.qsi" : "release.deb");
+            try {
+                execute ({"/usr/bin/curl", "--fail", "--location", "--proto", "=https", "--tlsv1.2",
+                    "--connect-timeout", "15", "--max-time", "90", "--max-filesize", artifact.get_int_member ("bytes").to_string (),
+                    "--output", archive, artifact.get_string_member ("url")}, true, true);
+                var file = File.new_for_path (archive);
+                uint8[] contents;
+                file.load_contents (null, out contents, null);
+                if (Checksum.compute_for_data (ChecksumType.SHA256, contents) != artifact.get_string_member ("sha256"))
+                    throw new IOError.INVALID_DATA ("The upstream installer failed SHA-256 verification");
+                if (xpq4)
+                    execute ({"/usr/bin/qsinst", archive}, true, true);
+                else
+                    execute ({"/usr/bin/apt-get", "--yes", "--no-remove", "-o", "Dpkg::Options::=--force-confold", "install", archive}, true, true);
+            } finally {
+                FileUtils.unlink (archive);
+                DirUtils.remove (temporary);
+            }
         }
 
         public static bool services_ready (string[] enabled_units, string[] active_units, DebianPackageQuery query) throws Error {

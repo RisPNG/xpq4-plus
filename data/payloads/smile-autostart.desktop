@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Smile
+Icon=it.mijorus.smile
+Exec=/usr/bin/flatpak run it.mijorus.smile --start-hidden
+TryExec=/usr/bin/flatpak
+Terminal=false
+OnlyShowIn=TDE;
+X-TDE-autostart-phase=2

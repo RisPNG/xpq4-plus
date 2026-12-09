@@ -53,6 +53,10 @@
       "status_bar": false,
       "tab_bar": true
     },
+    "bookmarks": {
+      "confirm_opening": false,
+      "open_in_new_tab": true
+    },
     "dashboard": {
       "enabled": false,
       "widgets": []

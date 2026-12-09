@@ -2,6 +2,7 @@ namespace WinQ4 {
     internal class TrinityDesktop {
         internal const string INPUT_ACTION_TRIGGER = "^(Data(?:_[0-9]+)+)Triggers[0-9]+$";
         internal const string CONTROL_HELPER = Config.LIBEXEC_DIR + "/winq4-trinity-control";
+        internal const string[] PANEL_RESTART = { "/opt/trinity/bin/dcop", "--no-user-time", "kicker", "kicker", "restart" };
         internal const string[] WINDOW_MANAGER_RELOAD = {
             "/opt/trinity/bin/dcop", "--no-user-time", "twin", "KWinInterface", "reconfigure"
         };
@@ -23,27 +24,46 @@ namespace WinQ4 {
             backup.replace_contents (contents, null, false, FileCreateFlags.PRIVATE, null, cancellable);
         }
 
-        internal static string merge_window_rule (string existing, string desired) throws Error {
-            var flags = KeyFileFlags.KEEP_COMMENTS | KeyFileFlags.KEEP_TRANSLATIONS;
-            var current = new KeyFile ();
-            var deletions = new HashTable<string, string> (str_hash, str_equal);
-            if (existing != "") {
-                // Trinity writes deleted keys as bare entries. Keep their positions in the key file while moving groups.
-                var deletion = new Regex ("""^[ \t]*[^ \t#;=\[\]\r\n][^=\[\]\r\n]*(?:\[[^=\[\]$\r\n]+\])?\[\$d\][ \t]*\r?$""");
-                var prefix = "winq4-deletion-";
-                while (existing.contains (prefix))
-                    prefix = "_" + prefix;
-                var lines = existing.split ("\n");
-                for (int index = 0; index < lines.length; index++) {
-                    if (!deletion.match (lines[index]))
-                        continue;
-                    var placeholder = "%s%d=".printf (prefix, index);
-                    deletions.insert (placeholder, lines[index]);
-                    lines[index] = placeholder;
-                }
-                var compatible = string.joinv ("\n", lines);
-                current.load_from_data (compatible, compatible.length, flags);
+        internal static KeyFile parse_configuration (string contents, out HashTable<string, string> deletions) throws Error {
+            var settings = new KeyFile ();
+            deletions = new HashTable<string, string> (str_hash, str_equal);
+            if (contents == "")
+                return settings;
+
+            // Trinity writes deleted keys as bare entries. Preserve their positions through KeyFile edits.
+            var deletion = new Regex ("""^[ \t]*[^ \t#;=\[\]\r\n][^=\[\]\r\n]*(?:\[[^=\[\]$\r\n]+\])?\[\$d\][ \t]*\r?$""");
+            var prefix = "winq4-deletion-";
+            while (contents.contains (prefix))
+                prefix = "_" + prefix;
+            var lines = contents.split ("\n");
+            for (int index = 0; index < lines.length; index++) {
+                if (!deletion.match (lines[index]))
+                    continue;
+                var placeholder = "%s%d=".printf (prefix, index);
+                deletions.insert (placeholder, lines[index]);
+                lines[index] = placeholder;
             }
+            var compatible = string.joinv ("\n", lines);
+            settings.load_from_data (compatible, compatible.length, KeyFileFlags.KEEP_COMMENTS | KeyFileFlags.KEEP_TRANSLATIONS);
+            return settings;
+        }
+
+        internal static string serialize_configuration (KeyFile settings, HashTable<string, string> deletions) {
+            var contents = settings.to_data ();
+            if (deletions.size () == 0)
+                return contents;
+            var restored = contents.split ("\n");
+            for (int index = 0; index < restored.length; index++) {
+                var line = deletions.lookup (restored[index]);
+                if (line != null)
+                    restored[index] = line;
+            }
+            return string.joinv ("\n", restored);
+        }
+
+        internal static string merge_window_rule (string existing, string desired, bool remove = false) throws Error {
+            HashTable<string, string> deletions;
+            var current = parse_configuration (existing, out deletions);
             var rule = new KeyFile ();
             rule.load_from_data (desired, desired.length, KeyFileFlags.NONE);
             var description = rule.get_string ("1", "Description");
@@ -58,11 +78,24 @@ namespace WinQ4 {
                     break;
                 }
             }
+            if (remove && managed_index == 0)
+                return existing;
+            var managed_group = managed_index == 0 ? "1" : managed_index.to_string ();
+            if (!remove && managed_index != 0) {
+                // TWin owns the learned values for Remember rules that have no preset value.
+                foreach (var key in rule.get_keys ("1")) {
+                    if (!key.has_suffix ("rule") || rule.get_string ("1", key) != "4")
+                        continue;
+                    var remembered = key.substring (0, key.length - "rule".length);
+                    if (!rule.has_key ("1", remembered) && current.has_key (managed_group, remembered))
+                        rule.set_value ("1", remembered, current.get_value (managed_group, remembered));
+                }
+            }
             var rule_keys = rule.get_keys ("1");
-            if (managed_index == 1 && current.get_keys ("1").length == rule_keys.length) {
+            if (!remove && managed_index != 0 && current.get_keys (managed_group).length == rule_keys.length) {
                 bool matches = true;
                 foreach (var key in rule_keys)
-                    matches = matches && current.has_key ("1", key) && current.get_value ("1", key) == rule.get_value ("1", key);
+                    matches = matches && current.has_key (managed_group, key) && current.get_value (managed_group, key) == rule.get_value ("1", key);
                 if (matches)
                     return existing;
             }
@@ -74,8 +107,10 @@ namespace WinQ4 {
                 if (int.try_parse (group, out index) && index > 0 && group == index.to_string ()) {
                     if (index == managed_index)
                         continue;
-                    if (managed_index == 0 || index < managed_index)
+                    if (managed_index == 0)
                         destination = (index + 1).to_string ();
+                    else if (remove && index > managed_index && index <= count)
+                        destination = (index - 1).to_string ();
                 }
                 foreach (var key in current.get_keys (group)) {
                     updated.set_value (destination, key, current.get_value (group, key));
@@ -84,20 +119,13 @@ namespace WinQ4 {
                 if (updated.has_group (destination))
                     updated.set_comment (destination, null, current.get_comment (group, null));
             }
-            foreach (var key in rule_keys)
-                updated.set_value ("1", key, rule.get_value ("1", key));
-            updated.set_integer ("General", "count", managed_index == 0 ? count + 1 : count);
-            updated.set_comment (null, null, current.get_comment (null, null));
-            var merged = updated.to_data ();
-            if (deletions.size () == 0)
-                return merged;
-            var restored = merged.split ("\n");
-            for (int index = 0; index < restored.length; index++) {
-                var line = deletions.lookup (restored[index]);
-                if (line != null)
-                    restored[index] = line;
+            if (!remove) {
+                foreach (var key in rule_keys)
+                    updated.set_value (managed_group, key, rule.get_value ("1", key));
             }
-            return string.joinv ("\n", restored);
+            updated.set_integer ("General", "count", remove ? count - 1 : managed_index == 0 ? count + 1 : count);
+            updated.set_comment (null, null, current.get_comment (null, null));
+            return serialize_configuration (updated, deletions);
         }
 
         internal static bool input_action_enabled (KeyFile bindings, string action) throws Error {
@@ -137,8 +165,7 @@ namespace WinQ4 {
         private const string GROUP = "Global Shortcuts";
         private const string MENU = "Popup Launch Menu";
         private const string SUPER_KEY = "Super_L";
-        private const string MENU_CHORD = "Ctrl+Escape";
-        private const int MENU_SHORTCUT_LIMIT = 2;
+        private const string LEGACY_HELPER_SHA256 = "85e683bcb2097c843389918cc9dc79db09c8bfc20cd04921e85a10a4bbe85976";
         private File helper = File.new_for_path (Path.build_filename (Environment.get_user_data_dir (),
             "winq4", "helpers", "super-menu"));
         private File autostart = File.new_for_path (Path.build_filename (Environment.get_user_config_dir (),
@@ -147,12 +174,12 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
                 (Environment.get_variable ("DISPLAY") ?? "") == "")
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from a Trinity X11 session to configure the Super key.");
-            if (!FileUtils.test ("/usr/bin/xcape", FileTest.IS_EXECUTABLE) ||
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from a Trinity X11 session to configure the Super key.");
+            if (!FileUtils.test ("/opt/trinity/bin/dcop", FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test (CONFIG, FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test (TrinityDesktop.CONTROL_HELPER, FileTest.IS_EXECUTABLE))
-                return new Assessment (OptionState.UNAVAILABLE, "Install WinQ4 with its Trinity helper and xcape to configure the Super key.");
+                return new Assessment (OptionState.UNAVAILABLE, "Install XPQ4+ with its Trinity helper to configure the Super key.");
             return yield configure_super_menu (false, cancellable);
         }
 
@@ -165,57 +192,73 @@ namespace WinQ4 {
             return status.strip () == "running";
         }
 
+        public async bool managed_helper_needs_update (Cancellable? cancellable) throws Error {
+            if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
+                (Environment.get_variable ("DISPLAY") ?? "") == "" ||
+                !FileUtils.test (TrinityDesktop.CONTROL_HELPER, FileTest.IS_EXECUTABLE) ||
+                !FileUtils.test (helper.get_path (), FileTest.IS_EXECUTABLE) || !autostart.query_exists ())
+                return false;
+            bool legacy;
+            try {
+                var installed = helper.load_bytes (cancellable);
+                var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/super-menu", ResourceLookupFlags.NONE);
+                legacy = Checksum.compute_for_bytes (ChecksumType.SHA256, installed) == LEGACY_HELPER_SHA256;
+                if (!legacy && installed.compare (payload) != 0)
+                    return false;
+                var entry = new KeyFile ();
+                entry.load_from_file (autostart.get_path (), KeyFileFlags.NONE);
+                var executable = helper.get_path ().replace ("\\", "\\\\").replace ("\"", "\\\"")
+                    .replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
+                if (!entry.has_key ("Desktop Entry", "Exec") || entry.get_string ("Desktop Entry", "Exec") != "\"" + executable + "\"" ||
+                    (entry.has_key ("Desktop Entry", "Hidden") && entry.get_boolean ("Desktop Entry", "Hidden")))
+                    return false;
+            } catch (IOError.CANCELLED error) {
+                throw error;
+            } catch (Error error) {
+                return false;
+            }
+            return legacy || !(yield super_menu_running (cancellable));
+        }
+
         private async Assessment configure_super_menu (bool write, Cancellable? cancellable) throws Error {
             string[] read_menu = {CONFIG, "--file", "kdeglobals", "--group", GROUP, "--key", MENU};
             var current = (yield run_process (read_menu, cancellable, true, false)).strip ();
-            if (current == "") {
-                var four_modifiers = (yield run_process ({CONFIG, "--file", "kdeglobals", "--group",
-                    "Keyboard", "--key", "Use Four Modifier Keys"}, cancellable, true, false)).strip ();
-                current = four_modifiers == "true" ? "Win+Menu" : "Alt+F1";
-            }
             string[] shortcuts = {};
+            bool menu_uses_super = false;
             foreach (var value in current.split (";")) {
                 var key = value.strip ();
                 if (key.has_prefix ("default(") && key.has_suffix (")"))
                     key = key.substring (8, key.length - 9);
-                if (key != "" && key != "none" && key != SUPER_KEY)
+                if (key == SUPER_KEY)
+                    menu_uses_super = true;
+                else if (key != "" && key != "none")
                     shortcuts += key;
             }
             var global_keys = TrinityDesktop.global_shortcuts ();
             var super_owner = global_keys.lookup (SUPER_KEY) ?? global_keys.lookup ("default(" + SUPER_KEY + ")");
             if (super_owner != null && super_owner != MENU)
                 throw new IOError.BUSY ("Left Super is already assigned to %s in Trinity's global shortcuts.", super_owner);
-            bool needs_menu_chord = !(MENU_CHORD in shortcuts);
-            if (needs_menu_chord) {
-                if (shortcuts.length >= MENU_SHORTCUT_LIMIT)
-                    throw new IOError.BUSY ("The Trinity menu already has two keyboard shortcuts. Free up a slot for Ctrl+Escape.");
-                var owner = global_keys.lookup (MENU_CHORD) ?? global_keys.lookup ("default(" + MENU_CHORD + ")");
-                if (owner != null && owner != MENU)
-                    throw new IOError.BUSY ("%s is already assigned to %s in Trinity's global shortcuts.", MENU_CHORD, owner);
-            }
             var input_actions = Path.build_filename (TrinityDesktop.config_directory (), "khotkeysrc");
             if (FileUtils.test (input_actions, FileTest.EXISTS)) {
-                var bindings = new KeyFile ();
-                bindings.load_from_file (input_actions, KeyFileFlags.NONE);
+                string contents;
+                FileUtils.get_contents (input_actions, out contents);
+                var bindings = TrinityDesktop.parse_configuration (contents, null);
                 var triggers = new Regex (TrinityDesktop.INPUT_ACTION_TRIGGER);
                 foreach (var group in bindings.get_groups ()) {
                     MatchInfo trigger;
                     if (!triggers.match (group, 0, out trigger) || !bindings.has_key (group, "Key"))
                         continue;
                     var keys = bindings.get_value (group, "Key").split (";");
-                    if ((SUPER_KEY in keys || (needs_menu_chord && MENU_CHORD in keys)) &&
+                    if (SUPER_KEY in keys &&
                         TrinityDesktop.input_action_enabled (bindings, trigger.fetch (1)))
-                        throw new IOError.BUSY ("%s is already assigned in Trinity's Input Actions.",
-                            SUPER_KEY in keys ? "Left Super" : MENU_CHORD);
+                        throw new IOError.BUSY ("Left Super is already assigned in Trinity's Input Actions.");
                 }
             }
-            if (needs_menu_chord)
-                shortcuts += MENU_CHORD;
-            var desired = string.joinv (";", shortcuts);
+            var desired = menu_uses_super ? (shortcuts.length == 0 ? "none" : string.joinv (";", shortcuts)) : current;
             var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/super-menu", ResourceLookupFlags.NONE);
             var entry = new KeyFile ();
             entry.set_string ("Desktop Entry", "Type", "Application");
-            entry.set_string ("Desktop Entry", "Name", "WinQ4 Super key");
+            entry.set_string ("Desktop Entry", "Name", "XPQ4+ Super key");
             var executable = helper.get_path ().replace ("\\", "\\\\").replace ("\"", "\\\"")
                 .replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
             entry.set_string ("Desktop Entry", "Exec", "\"" + executable + "\"");
@@ -261,7 +304,8 @@ namespace WinQ4 {
             }
             Subprocess? activation = null;
             try {
-                yield run_process ({TrinityDesktop.CONTROL_HELPER, "--reload-shortcuts"}, cancellable);
+                if (menu_changed)
+                    yield run_process ({TrinityDesktop.CONTROL_HELPER, "--reload-shortcuts"}, cancellable);
                 activation = new Subprocess.newv ({helper.get_path ()}, SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
                 for (int attempt = 0; attempt < 10; attempt++) {
                     Timeout.add (100, () => {
@@ -294,7 +338,7 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
                 (Environment.get_variable ("DISPLAY") ?? "") == "")
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from a Trinity desktop session to change clipboard managers.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from a Trinity desktop session to change clipboard managers.");
             if (!FileUtils.test (COPYQ, FileTest.IS_EXECUTABLE))
                 return new Assessment (OptionState.UNAVAILABLE, "Install CopyQ first.", "", true);
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE) ||
@@ -381,12 +425,58 @@ namespace WinQ4 {
                 yield run_process ({ WRITE_CONFIG, "--file", panel_config.get_path (), "--group", "General",
                     "--key", "Applets2", string.joinv (",", remaining_applets) }, cancellable, true, false);
                 if ("kicker" in applications)
-                    yield run_process ({ DCOP, "--no-user-time", "kicker", "kicker", "restart" }, cancellable, true, false);
+                    yield run_process (TrinityDesktop.PANEL_RESTART, cancellable, true, false);
             } else if (klipper_running) {
                 yield run_process ({ DCOP, "--no-user-time", "klipper", "klipper", "quitProcess" }, cancellable, false, false);
             }
             output (matching);
             return new Assessment (OptionState.MATCHING, matching);
+        }
+    }
+
+    public class TrinitySmileOperation : Operation {
+        private const string APPLICATION = "it.mijorus.smile";
+        private const string[] PREFERENCES = { "load-hidden-on-startup", "iconify-on-esc", "auto-paste" };
+        private ConfigurationOperation startup;
+
+        public TrinitySmileOperation (string id, Json.Object specification) {
+            startup = new ConfigurationOperation (id, specification);
+        }
+
+        public override async Assessment inspect (Cancellable? cancellable) throws Error {
+            return yield configure_smile (false, cancellable);
+        }
+
+        public override async void apply (Cancellable? cancellable) throws Error {
+            yield configure_smile (true, cancellable);
+        }
+
+        private async Assessment configure_smile (bool write, Cancellable? cancellable) throws Error {
+            if (Environment.get_variable ("TDE_FULL_SESSION") != "true" || (Environment.get_variable ("DISPLAY") ?? "") == "")
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from a Trinity X11 session to configure Smile.");
+            if (!FileUtils.test ("/usr/bin/flatpak", FileTest.IS_EXECUTABLE) ||
+                (yield run_process ({ "/usr/bin/flatpak", "info", "--show-ref", APPLICATION }, cancellable, false, false)).strip () == "")
+                return new Assessment (OptionState.UNAVAILABLE, "Install Smile before configuring its preferences.", "", true);
+
+            var login = yield startup.inspect (cancellable);
+            if (login.state == OptionState.UNAVAILABLE)
+                return login;
+            uint matching = login.state == OptionState.MATCHING ? 1 : 0;
+            foreach (var key in PREFERENCES) {
+                var current = (yield run_process ({ "/usr/bin/flatpak", "run", "--command=gsettings", APPLICATION,
+                    "get", APPLICATION, key }, cancellable, false, false)).strip ();
+                if (current == "true")
+                    matching++;
+                else if (write)
+                    yield run_process ({ "/usr/bin/flatpak", "run", "--command=gsettings", APPLICATION,
+                        "set", APPLICATION, key, "true" }, cancellable);
+            }
+            if (write && login.state != OptionState.MATCHING)
+                yield startup.apply (cancellable);
+
+            return new Assessment (matching == PREFERENCES.length + 1 ? OptionState.MATCHING :
+                matching == 0 ? OptionState.DIFFERENT : OptionState.PARTIAL,
+                "%u of %d Smile preferences and login entries match.".printf (matching, PREFERENCES.length + 1));
         }
     }
 
@@ -404,19 +494,20 @@ namespace WinQ4 {
 
     public class TrinityShortcutOperation : Operation {
         private const string PRINT = "Print";
-        private const string DEFAULT_PRINT = "default(Print)";
-        private const string DESKTOP_SCREENSHOT = "Desktop Screenshot";
         private string action;
         private TrinityShortcut[] shortcuts;
         private string? required_program;
         private string? helper_path;
-        private File? pending_print_activation;
+        private string? native_binding;
+        private File? pending_activation;
 
         public TrinityShortcutOperation (Json.Object specification) throws Error {
             action = specification.get_string_member ("action");
             if (action == "system")
                 helper_path = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "winq4-nautilus");
-            else if (action == "browser" || action == "terminal" || action == "monitor" || action == "screenshot")
+            else if (action == "show-desktop")
+                helper_path = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "winq4-trinity-control");
+            else if (action == "browser" || action == "terminal" || action == "monitor" || action == "smile")
                 helper_path = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "trinity-shortcut-helper");
 
             switch (action) {
@@ -427,7 +518,8 @@ namespace WinQ4 {
                     break;
                 case "smile":
                     required_program = "/usr/bin/flatpak";
-                    shortcuts = { new TrinityShortcut ("Emoji picker", "Win+Period", "/usr/bin/flatpak run it.mijorus.smile") };
+                    shortcuts = { new TrinityShortcut ("Emoji picker", "Win+Period",
+                        "/usr/bin/python3 " + Shell.quote (helper_path) + " smile") };
                     break;
                 case "browser":
                     required_program = "/opt/trinity/bin/kreadconfig";
@@ -444,21 +536,30 @@ namespace WinQ4 {
                     shortcuts = { new TrinityShortcut ("Default terminal", "Win+T",
                         "/usr/bin/python3 " + Shell.quote (helper_path) + " terminal") };
                     break;
+                case "lock":
+                    required_program = "/opt/trinity/bin/dcop";
+                    shortcuts = { new TrinityShortcut ("Lock screen", "Win+L",
+                        required_program + " kdesktop KScreensaverIface lock") };
+                    break;
+                case "show-desktop":
+                    required_program = TrinityDesktop.CONTROL_HELPER;
+                    native_binding = "Toggle Showing Desktop";
+                    shortcuts = { new TrinityShortcut ("Show desktop on the current monitor", "Win+D",
+                        "/usr/bin/env " + Shell.quote (helper_path) + " --show-monitor-desktop") };
+                    break;
                 case "monitor":
                     required_program = "/usr/bin/ddcutil";
                     shortcuts = {
                         new TrinityShortcut ("Black out external monitors", "Win+Minus",
                             "/usr/bin/python3 " + Shell.quote (helper_path) + " brightness 0"),
-                        new TrinityShortcut ("Restore external monitors", "Win+Plus",
+                        new TrinityShortcut ("Restore external monitors", "Win+Equal",
                             "/usr/bin/python3 " + Shell.quote (helper_path) + " brightness 100")
                     };
                     break;
-                case "screenshot":
-                    required_program = "/usr/bin/gnome-screenshot";
-                    pending_print_activation = File.new_for_path (Path.build_filename (Environment.get_user_state_dir (),
-                        "winq4", "shortcuts", "print-screen.pending"));
-                    shortcuts = { new TrinityShortcut ("Interactive screenshot", PRINT,
-                        "/usr/bin/python3 " + Shell.quote (helper_path) + " capture") };
+                case "shotcake":
+                    required_program = "/usr/bin/shotcake";
+                    native_binding = "Desktop Screenshot";
+                    shortcuts = { new TrinityShortcut ("Shotcake", PRINT, required_program + " show") };
                     break;
                 case "process-manager":
                     required_program = "/opt/trinity/bin/ksysguard";
@@ -467,6 +568,9 @@ namespace WinQ4 {
                 default:
                     throw new IOError.INVALID_DATA ("Unknown Trinity shortcut action: %s", action);
             }
+            if (native_binding != null)
+                pending_activation = File.new_for_path (Path.build_filename (Environment.get_user_state_dir (),
+                    "winq4", "shortcuts", action == "shotcake" ? "print-screen.pending" : "show-desktop.pending"));
         }
 
         private uint configure_shortcuts (KeyFile bindings, HashTable<string, string> global_keys) throws Error {
@@ -487,9 +591,12 @@ namespace WinQ4 {
                     if (!triggers.match (group, 0, out match) || !bindings.has_key (group, "Key"))
                         continue;
                     var entry = match.fetch (1);
-                    if (bindings.has_key (entry, "Comment") && bindings.get_string (entry, "Comment") == marker) {
-                        managed = entry;
-                        continue;
+                    if (bindings.has_key (entry, "Comment")) {
+                        var comment = bindings.get_string (entry, "Comment");
+                        if (comment == marker || (action == "shotcake" && comment == "WinQ4: Interactive screenshot")) {
+                            managed = entry;
+                            continue;
+                        }
                     }
                     var keys = bindings.get_value (group, "Key").split (";");
                     if (!(shortcut.key in keys))
@@ -499,25 +606,24 @@ namespace WinQ4 {
 
                     var commands = entry + "Actions0";
                     var name = bindings.has_key (entry, "Name") ? bindings.get_string (entry, "Name") : entry;
-                    if (action == "screenshot" && name == "PrintScreen" && bindings.has_key (commands, "CommandURL")) {
-                        var command = bindings.get_string (commands, "CommandURL");
-                        if (command == "ksnapshot" || command == "/opt/trinity/bin/ksnapshot") {
-                            if (keys.length == 1 && bindings.get_integer (entry + "Triggers", "TriggersCount") == 1) {
-                                bindings.set_boolean (entry, "Enabled", false);
-                            } else {
-                                string[] retained = {};
-                                foreach (var key in keys) {
-                                    if (key != PRINT)
-                                        retained += key;
-                                }
-                                bindings.set_value (group, "Key", string.joinv (";", retained));
-                            }
-                            continue;
-                        }
-                    }
-                    if (bindings.has_key (commands, "CommandURL") &&
-                        bindings.get_string (commands, "CommandURL") == shortcut.command) {
+                    var command = bindings.has_key (commands, "CommandURL") ? bindings.get_string (commands, "CommandURL") : "";
+                    if (command == shortcut.command || (action == "shotcake" && command == "shotcake show")) {
                         equivalent = true;
+                        continue;
+                    }
+                    if (action == "shotcake" && name == "PrintScreen" &&
+                        (command == "ksnapshot" || command == "/opt/trinity/bin/ksnapshot") &&
+                        bindings.get_integer (entry + "Actions", "ActionsCount") == 1) {
+                        if (keys.length == 1 && bindings.get_integer (entry + "Triggers", "TriggersCount") == 1) {
+                            bindings.set_boolean (entry, "Enabled", false);
+                        } else {
+                            string[] retained = {};
+                            foreach (var key in keys) {
+                                if (key != PRINT)
+                                    retained += key;
+                            }
+                            bindings.set_value (group, "Key", string.joinv (";", retained));
+                        }
                         continue;
                     }
 
@@ -554,57 +660,52 @@ namespace WinQ4 {
             return matching;
         }
 
-        private async string? release_desktop_print (HashTable<string, string> global_keys, Cancellable? cancellable) throws Error {
-            var owner = global_keys.lookup (PRINT);
-            if (owner == null || owner == DESKTOP_SCREENSHOT)
-                owner = global_keys.lookup (DEFAULT_PRINT);
-            if (owner != null && owner != DESKTOP_SCREENSHOT)
-                throw new IOError.BUSY ("Print is already assigned to %s in Trinity's global shortcuts.", owner);
+        private async string? release_native_binding (HashTable<string, string> global_keys, Cancellable? cancellable) throws Error {
+            var key = shortcuts[0].key;
+            var default_key = "default(%s)".printf (key);
+            foreach (var spelling in new string[] { key, default_key }) {
+                var owner = global_keys.lookup (spelling);
+                if (owner != null && owner != native_binding)
+                    throw new IOError.BUSY ("%s is already assigned to %s in Trinity's global shortcuts.", key, owner);
+            }
             var current = (yield run_process ({"/opt/trinity/bin/kreadconfig", "--file", "kdeglobals",
-                "--group", "Global Shortcuts", "--key", DESKTOP_SCREENSHOT}, cancellable, true, false)).strip ();
+                "--group", "Global Shortcuts", "--key", native_binding}, cancellable, true, false)).strip ();
             var keys = current.split (";");
-            if (!(PRINT in keys) && !(DEFAULT_PRINT in keys))
+            if (!(key in keys) && !(default_key in keys))
                 return null;
-            global_keys.remove (PRINT);
-            global_keys.remove (DEFAULT_PRINT);
+            global_keys.remove (key);
+            global_keys.remove (default_key);
             string[] retained = {};
-            foreach (var key in keys) {
-                if (key != PRINT && key != DEFAULT_PRINT && key != "")
-                    retained += key;
+            foreach (var binding in keys) {
+                if (binding != key && binding != default_key && binding != "")
+                    retained += binding;
             }
             return retained.length == 0 ? "none" : string.joinv (";", retained);
         }
 
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Environment.get_variable ("TDE_FULL_SESSION") != "true")
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from a Trinity desktop session to configure shortcuts.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from a Trinity desktop session to configure shortcuts.");
             if (!FileUtils.test (required_program, FileTest.IS_EXECUTABLE))
                 return new Assessment (OptionState.UNAVAILABLE, "Required program is not installed: " + required_program, "", true);
-            if (action == "screenshot") {
-                if (!FileUtils.test ("/usr/bin/simplescreenrecorder", FileTest.IS_EXECUTABLE))
-                    return new Assessment (OptionState.UNAVAILABLE, "Install SimpleScreenRecorder to add recording to Print Screen.", "", true);
-                if (!FileUtils.test ("/opt/trinity/bin/kdialog", FileTest.IS_EXECUTABLE) ||
-                    !FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) ||
-                    !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE) ||
-                    !FileUtils.test (TrinityDesktop.CONTROL_HELPER, FileTest.IS_EXECUTABLE))
-                    return new Assessment (OptionState.UNAVAILABLE, "Install Trinity's dialog tools and WinQ4's Trinity helper to configure Print Screen.");
-            }
             if (action == "smile" && (yield run_process ({ "/usr/bin/flatpak", "info", "it.mijorus.smile" }, cancellable, false)).strip () == "")
                 return new Assessment (OptionState.UNAVAILABLE, "Install Smile before setting its shortcut.", "", true);
 
-            var destination = File.new_for_path (Path.build_filename (TrinityDesktop.config_directory (), "khotkeysrc"));
-            var bindings = new KeyFile ();
-            if (destination.query_exists (cancellable))
-                bindings.load_from_file (destination.get_path (), KeyFileFlags.KEEP_COMMENTS | KeyFileFlags.KEEP_TRANSLATIONS);
+            var path = Path.build_filename (TrinityDesktop.config_directory (), "khotkeysrc");
+            string contents = "";
+            if (FileUtils.test (path, FileTest.EXISTS))
+                FileUtils.get_contents (path, out contents);
+            var bindings = TrinityDesktop.parse_configuration (contents, null);
             var before = bindings.to_data ();
             var global_keys = TrinityDesktop.global_shortcuts ();
-            string? desktop_print = null;
-            if (action == "screenshot")
-                desktop_print = yield release_desktop_print (global_keys, cancellable);
+            string? native_replacement = null;
+            if (native_binding != null)
+                native_replacement = yield release_native_binding (global_keys, cancellable);
             uint matching = configure_shortcuts (bindings, global_keys);
             bool helper_matches = true;
             if (helper_path != null) {
-                var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/" +
+                var payload = action == "show-desktop" ? File.new_for_path (required_program).load_bytes (cancellable) :
+                    resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/" +
                     Path.get_basename (helper_path), ResourceLookupFlags.NONE);
                 helper_matches = FileUtils.test (helper_path, FileTest.IS_EXECUTABLE) &&
                     File.new_for_path (helper_path).load_bytes (cancellable).compare (payload) == 0;
@@ -612,39 +713,38 @@ namespace WinQ4 {
             if (action == "copyq" && (yield run_process ({ required_program, "config", "close_on_unfocus" },
                 cancellable, false, false)).strip () != "false")
                 return new Assessment (OptionState.DIFFERENT, "Configure CopyQ to stay open while another window has focus.");
-            if (matching == shortcuts.length && before == bindings.to_data () && helper_matches && desktop_print == null) {
-                if (pending_print_activation != null && pending_print_activation.query_exists (cancellable))
-                    return new Assessment (OptionState.PARTIAL, "The Print Screen shortcut is saved and needs to be activated.");
+            if (native_replacement != null)
+                return new Assessment (OptionState.DIFFERENT, "%s currently uses Trinity’s %s action.".printf (
+                    shortcuts[0].key, native_binding));
+            if (matching == shortcuts.length && before == bindings.to_data () && helper_matches) {
+                if (pending_activation != null && pending_activation.query_exists (cancellable))
+                    return new Assessment (OptionState.PARTIAL, "The shortcut is saved and needs to be activated.");
                 return new Assessment (OptionState.MATCHING, "Trinity shortcuts match.");
             }
-            if (desktop_print != null)
-                return new Assessment (OptionState.DIFFERENT, "Print Screen currently uses Trinity’s desktop screenshot binding.");
             return new Assessment (matching == 0 ? OptionState.DIFFERENT : OptionState.PARTIAL,
                 "%u of %d shortcut commands match.".printf (matching, shortcuts.length));
         }
 
         public override async void apply (Cancellable? cancellable) throws Error {
             var destination = File.new_for_path (Path.build_filename (TrinityDesktop.config_directory (), "khotkeysrc"));
-            var bindings = new KeyFile ();
             uint8[] original = {};
             string? etag = null;
-            if (destination.query_exists (cancellable)) {
+            if (destination.query_exists (cancellable))
                 destination.load_contents (cancellable, out original, out etag);
-                bindings.load_from_data ((string) original, original.length, KeyFileFlags.KEEP_COMMENTS | KeyFileFlags.KEEP_TRANSLATIONS);
-            }
+            HashTable<string, string> deletions;
+            var bindings = TrinityDesktop.parse_configuration (original.length == 0 ? "" : (string) original, out deletions);
             var before = bindings.to_data ();
             var global_keys = TrinityDesktop.global_shortcuts ();
-            string? desktop_print = null;
-            if (action == "screenshot")
-                desktop_print = yield release_desktop_print (global_keys, cancellable);
+            string? native_replacement = null;
+            if (native_binding != null)
+                native_replacement = yield release_native_binding (global_keys, cancellable);
             configure_shortcuts (bindings, global_keys);
-            var desired = bindings.to_data ();
 
-            if (pending_print_activation != null && !pending_print_activation.query_exists (cancellable)) {
-                var pending_directory = pending_print_activation.get_parent ();
-                if (!pending_directory.query_exists (cancellable))
-                    pending_directory.make_directory_with_parents (cancellable);
-                pending_print_activation.replace_contents ("".data, null, false, FileCreateFlags.PRIVATE, null, cancellable);
+            if (pending_activation != null && !pending_activation.query_exists (cancellable)) {
+                var directory = pending_activation.get_parent ();
+                if (!directory.query_exists (cancellable))
+                    directory.make_directory_with_parents (cancellable);
+                pending_activation.replace_contents ("".data, null, false, FileCreateFlags.PRIVATE, null, cancellable);
             }
 
             if (action == "copyq")
@@ -653,7 +753,8 @@ namespace WinQ4 {
                 var helper = File.new_for_path (helper_path);
                 if (!helper.get_parent ().query_exists (cancellable))
                     helper.get_parent ().make_directory_with_parents (cancellable);
-                var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/" +
+                var payload = action == "show-desktop" ? File.new_for_path (required_program).load_bytes (cancellable) :
+                    resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/" +
                     Path.get_basename (helper_path), ResourceLookupFlags.NONE);
                 if (!FileUtils.test (helper_path, FileTest.IS_EXECUTABLE) ||
                     helper.load_bytes (cancellable).compare (payload) != 0) {
@@ -663,23 +764,24 @@ namespace WinQ4 {
                 }
             }
 
-            if (before != desired) {
+            if (before != bindings.to_data ()) {
                 if (!destination.get_parent ().query_exists (cancellable))
                     destination.get_parent ().make_directory_with_parents (cancellable);
                 if (etag != null)
                     TrinityDesktop.back_up_configuration ("shortcut-" + action, "khotkeysrc", original, cancellable);
+                var desired = TrinityDesktop.serialize_configuration (bindings, deletions);
                 destination.replace_contents (desired.data, etag, false, FileCreateFlags.PRIVATE, null, cancellable);
             }
 
-            if (desktop_print != null) {
+            if (native_replacement != null) {
                 var globals = File.new_for_path (Path.build_filename (TrinityDesktop.config_directory (), "kdeglobals"));
                 if (globals.query_exists (cancellable))
                     TrinityDesktop.back_up_configuration ("shortcut-" + action, "kdeglobals",
                         globals.load_bytes (cancellable).get_data (), cancellable);
                 yield run_process ({"/opt/trinity/bin/kwriteconfig", "--file", "kdeglobals", "--group",
-                    "Global Shortcuts", "--key", DESKTOP_SCREENSHOT, desktop_print}, cancellable);
+                    "Global Shortcuts", "--key", native_binding, native_replacement}, cancellable);
             }
-            if (pending_print_activation != null)
+            if (pending_activation != null)
                 yield run_process ({TrinityDesktop.CONTROL_HELPER, "--reload-shortcuts"}, cancellable);
 
             var dcop = "/opt/trinity/bin/dcop";
@@ -696,8 +798,8 @@ namespace WinQ4 {
                 }
             }
             yield run_process ({ dcop, service, object, "reread_configuration" }, cancellable);
-            if (pending_print_activation != null)
-                pending_print_activation.delete (null);
+            if (pending_activation != null)
+                pending_activation.delete (null);
         }
     }
 }

@@ -4,7 +4,7 @@
   <vendor>Ris Peng</vendor>
   <vendor_url>https://rispeng.com</vendor_url>
   <action id="com.rispeng.WinQ4.apply">
-    <description>Apply WinQ4 system settings</description>
+    <description>Apply XPQ4+ system settings</description>
     <message>Authentication is required to apply the selected system changes</message>
     <defaults>
       <allow_any>no</allow_any>
@@ -15,7 +15,7 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">--apply</annotate>
   </action>
   <action id="com.rispeng.WinQ4.inspect">
-    <description>Inspect WinQ4 system settings</description>
+    <description>Inspect XPQ4+ system settings</description>
     <message>Inspect the current state of predefined system settings</message>
     <defaults>
       <allow_any>no</allow_any>

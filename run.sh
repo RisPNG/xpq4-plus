@@ -29,7 +29,7 @@ if [[ "$architecture" != amd64 ]]; then
 fi
 owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.rispeng.WinQ4)
 if [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; then
-    printf 'Close the running WinQ4 instance before starting the temporary build.\n' >&2
+    printf 'Close the running XPQ4+ instance before starting the temporary build.\n' >&2
     exit 1
 fi
 
@@ -37,7 +37,7 @@ state_directory=${XDG_STATE_HOME:-"$HOME/.local/state"}/winq4/launcher
 mkdir -p "$state_directory"
 exec 9>"$state_directory/session.lock"
 if ! flock -n 9; then
-    printf 'A temporary WinQ4 session is already running.\n' >&2
+    printf 'A temporary XPQ4+ session is already running.\n' >&2
     exit 1
 fi
 session_directory=$(mktemp -d "$state_directory/session.XXXXXXXX")
@@ -96,10 +96,10 @@ PY
 
 request_stop() {
     stop_requested=$1
-    printf '\nFinishing the current operation before closing WinQ4.\n' >&2
+    printf '\nFinishing the current operation before closing XPQ4+.\n' >&2
     if [[ -n "$application_pid" ]] && kill -0 "$application_pid" 2>/dev/null; then
         if ! gapplication action com.rispeng.WinQ4 quit; then
-            printf 'Close the WinQ4 window to finish this temporary session.\n' >&2
+            printf 'Close the XPQ4+ window to finish this temporary session.\n' >&2
         fi
     fi
 }
@@ -115,13 +115,13 @@ finish_session() {
     if [[ "$package_changed" == true ]]; then
         owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.rispeng.WinQ4) || owner=''
         if [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; then
-            printf 'Waiting for the open WinQ4 instance to finish before restoring the package.\n' >&2
+            printf 'Waiting for the open XPQ4+ instance to finish before restoring the package.\n' >&2
             if [[ "$owner" == '(true,)' ]]; then
                 if ! gapplication action com.rispeng.WinQ4 quit; then
-                    printf 'Close the WinQ4 window to finish this temporary session.\n' >&2
+                    printf 'Close the XPQ4+ window to finish this temporary session.\n' >&2
                 fi
             else
-                printf 'Close the other WinQ4 instance to finish this temporary session.\n' >&2
+                printf 'Close the other XPQ4+ instance to finish this temporary session.\n' >&2
             fi
             while [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; do
                 sleep 1
@@ -130,7 +130,7 @@ finish_session() {
         fi
         transaction_result=0
         if [[ -n "$previous_package" ]]; then
-            printf 'Restoring WinQ4 %s.\n' "$previous_version"
+            printf 'Restoring XPQ4+ %s.\n' "$previous_version"
             if complete_package_transaction sudo apt-get --yes --no-remove --reinstall --allow-downgrades --allow-change-held-packages install "$previous_package"; then
                 if ! sudo apt-mark "$previous_selection" winq4; then
                     transaction_result=1
@@ -146,7 +146,7 @@ finish_session() {
                 transaction_result=$?
             fi
         else
-            printf 'Removing the temporary WinQ4 package.\n'
+            printf 'Removing the temporary XPQ4+ package.\n'
             if complete_package_transaction sudo dpkg --remove winq4; then
                 transaction_result=0
             else
@@ -167,7 +167,7 @@ trap 'request_stop 130' INT
 trap 'request_stop 143' TERM
 trap 'request_stop 129' HUP
 
-repository=RisPNG/winq4
+repository=RisPNG/xpq4-plus
 release=https://github.com/$repository/releases/download/$channel
 if [[ "$channel" == latest-release ]]; then
     channel_ref=refs/tags/latest-release
@@ -180,7 +180,7 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as source:
     repository = json.load(source)
-if repository["full_name"] != "RisPNG/winq4":
+if repository["full_name"] != "RisPNG/xpq4-plus":
     raise SystemExit("GitHub returned a different repository.")
 branch = repository["default_branch"]
 print(branch)
@@ -213,10 +213,10 @@ import urllib.parse
 
 with open(sys.argv[1], encoding="utf-8") as source:
     build = json.load(source)
-if (build["schema"] != 1 or build["repository"] != "RisPNG/winq4"
+if (build["schema"] != 1 or build["repository"] != "RisPNG/xpq4-plus"
         or not re.fullmatch(r"[0-9a-f]{40}", build["commit"])
         or not isinstance(build["source_date_epoch"], int)
-        or not re.fullmatch(r"https://github.com/RisPNG/winq4/actions/runs/[0-9]+", build["workflow_run"])):
+        or not re.fullmatch(r"https://github.com/RisPNG/xpq4-plus/actions/runs/[0-9]+", build["workflow_run"])):
     raise SystemExit("The latest build has invalid source provenance.")
 if sys.argv[2] == "latest-build":
     if build["tag"] != "latest-build" or build["ref"] != sys.argv[3]:
@@ -242,7 +242,7 @@ if (launcher["file"] != "run.sh" or not re.fullmatch(r"[0-9a-f]{64}", launcher["
     raise SystemExit("The latest build has invalid launcher metadata.")
 with open(sys.argv[5], "w", encoding="utf-8") as destination:
     destination.write("\n".join(str(package[field]) for field in ("file", "version", "sha256", "bytes")) + "\n")
-    destination.write(build["ref"] + "\nhttps://github.com/RisPNG/winq4/releases/download/" + urllib.parse.quote(build["tag"], safe="") + "\n")
+    destination.write(build["ref"] + "\nhttps://github.com/RisPNG/xpq4-plus/releases/download/" + urllib.parse.quote(build["tag"], safe="") + "\n")
 PY
         if (( manifest_result != 0 && manifest_result != 75 )); then
             exit "$manifest_result"
@@ -337,7 +337,7 @@ done
 
 owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.rispeng.WinQ4)
 if [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; then
-    printf 'WinQ4 was opened during the download. Close it and run the launcher again.\n' >&2
+    printf 'XPQ4+ was opened during the download. Close it and run the launcher again.\n' >&2
     exit 1
 fi
 if (( stop_requested != 0 )); then
@@ -387,10 +387,10 @@ if (( stop_requested != 0 )); then
 fi
 owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.rispeng.WinQ4)
 if [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; then
-    printf 'WinQ4 was opened while preparing the package. Close it and run the launcher again.\n' >&2
+    printf 'XPQ4+ was opened while preparing the package. Close it and run the launcher again.\n' >&2
     exit 1
 fi
-printf 'Installing temporary WinQ4 %s from commit %s.\n' "$package_version" "${commit:0:12}"
+printf 'Installing temporary XPQ4+ %s from commit %s.\n' "$package_version" "${commit:0:12}"
 printf 'Recovery files for this session: %s\n' "$session_directory"
 package_changed=true
 complete_package_transaction sudo apt-get --yes --no-remove --reinstall --allow-downgrades --allow-change-held-packages install "$session_directory/$package_file"
@@ -405,15 +405,15 @@ while IFS= read -r installed_file; do
     esac
 done <<<"$installed_files"
 if [[ -z "$application" ]]; then
-    printf 'The installed package does not provide the WinQ4 application.\n' >&2
+    printf 'The installed package does not provide the XPQ4+ application.\n' >&2
     exit 1
 fi
 owner=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.rispeng.WinQ4)
 if [[ "$owner" == '(true,)' ]] || pgrep -x winq4 >/dev/null; then
-    printf 'WinQ4 was opened during installation. The temporary session will close without launching another instance.\n' >&2
+    printf 'XPQ4+ was opened during installation. The temporary session will close without launching another instance.\n' >&2
     exit 1
 fi
-printf 'Close WinQ4 when finished. Dependencies and applied setup changes will remain.\n'
+printf 'Close XPQ4+ when finished. Dependencies and applied setup changes will remain.\n'
 (trap '' INT TERM HUP; exec "$application") &
 application_pid=$!
 if (( stop_requested != 0 )); then

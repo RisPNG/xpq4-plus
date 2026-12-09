@@ -520,6 +520,9 @@ int main (string[] arguments) {
             var curl = Path.build_filename (workspace, "curl");
             FileUtils.set_contents (curl, "#!/bin/sh\nwhile [ \"$#\" -gt 0 ]; do\nif [ \"$1\" = --output ]; then printf corrupted > \"$2\"; exit 0; fi\nshift\ndone\nexit 1\n");
             Posix.chmod (curl, 0755);
+            var fastfetch = Path.build_filename (workspace, "fastfetch");
+            FileUtils.set_contents (fastfetch, "#!/bin/sh\nexit 0\n");
+            assert (Posix.chmod (fastfetch, 0755) == 0);
             Environment.set_variable ("PATH", workspace + ":" + original_path, true);
             var catalogue = fixture ();
             var first = preference ("first", "window-width", "1111");

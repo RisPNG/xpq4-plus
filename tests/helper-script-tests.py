@@ -28,6 +28,7 @@ def load_script(name):
 history = load_script("deduplicate-history.py")
 snapshot = load_script("apt-pre-snapshot")
 shortcut = load_script("trinity-shortcut-helper")
+nautilus_action = load_script("winq4-nautilus-action")
 
 
 class DDCMonitorCommands:
@@ -99,27 +100,72 @@ class DDCMonitorCommands:
 
 
 class HelperScriptTest(unittest.TestCase):
-    def test_print_screen_launches_only_the_selected_capture_tool(self):
-        for status, response, expected in (
-            (0, "Screenshot\n",
-             ["/usr/bin/gnome-screenshot", "--interactive"]),
-            (0, "Screen recording\n",
-             ["/usr/bin/simplescreenrecorder"]),
-            (1, "", None),
-        ):
-            with self.subTest(choice=response), \
-                    patch.object(shortcut.os, "access", return_value=True), \
-                    patch.object(shortcut.subprocess, "Popen") as menu, \
-                    patch.object(shortcut.os, "execv") as launch:
-                chooser = menu.return_value.__enter__.return_value
-                chooser.wait.return_value = status
-                chooser.stdout = io.StringIO(response)
-                shortcut.capture()
-                self.assertEqual(menu.call_args.args[0][0], "/opt/trinity/bin/kdialog")
-                if expected is None:
-                    launch.assert_not_called()
-                else:
-                    launch.assert_called_once_with(expected[0], expected)
+    def test_nautilus_location_command_passes_shell_text_without_prompting(self):
+        with tempfile.TemporaryDirectory(prefix="winq4-location-command-") as directory:
+            folder = Path(directory)
+            command = "printf '%s\\n' 'a; b' && pwd"
+            with patch.object(sys, "argv", ["winq4-nautilus-action", "execute", "--command=" + command, folder.as_uri()]), \
+                    patch.object(nautilus_action.subprocess, "run") as prompt, \
+                    patch.object(nautilus_action.subprocess, "Popen") as launch:
+                launch.return_value.wait.return_value = 0
+                self.assertEqual(nautilus_action.main(), 0)
+                prompt.assert_not_called()
+                self.assertEqual(launch.call_args.kwargs["cwd"], str(folder))
+                self.assertIn("--command=exec " + nautilus_action.shlex.join([
+                    "/bin/bash", "-ic", nautilus_action.COMMAND_RUNNER, "nautilus-command", command,
+                ]), launch.call_args.args[0])
+
+    def test_nautilus_execute_uses_black_box_and_interactive_bash(self):
+        with tempfile.TemporaryDirectory(prefix="winq4-blackbox-") as directory:
+            home = Path(directory)
+            folder = home / "folder 'quotes' $(literal)"
+            folder.mkdir()
+            (home / ".bashrc").write_text(
+                'HISTFILE="$HOME/.bash_history"\n'
+                'shopt -s histappend\n'
+                'alias report=runner_probe\n'
+                'runner_probe() { printf \'%s\\n\' "$PWD" "$@" > result; return 23; }\n'
+            )
+            command = "report 'spaces; $(literal)' \"double 'quotes'\" $'line\\nbreak'"
+            response = subprocess.CompletedProcess([], 0, command + "\n", "")
+            with patch.object(sys, "argv", ["winq4-nautilus-action", "execute", folder.as_uri()]), \
+                    patch.object(nautilus_action.subprocess, "run", return_value=response), \
+                    patch.object(nautilus_action.subprocess, "Popen") as launch:
+                launch.return_value.wait.return_value = 0
+                self.assertEqual(nautilus_action.main(), 0)
+
+            arguments = launch.call_args.args[0]
+            self.assertEqual(arguments[0], "/usr/bin/blackbox-terminal")
+            self.assertIn("--working-directory=" + str(folder), arguments)
+            self.assertEqual(launch.call_args.kwargs["cwd"], str(folder))
+            shell_command = next(argument.removeprefix("--command=") for argument in arguments
+                                 if argument.startswith("--command="))
+            master, slave = pty.openpty()
+            try:
+                with subprocess.Popen(["/bin/bash", "-c", shell_command], cwd=folder,
+                                      env={**os.environ, "HOME": str(home), "TERM": "xterm-256color"},
+                                      stdin=slave, stdout=slave, stderr=slave) as runner:
+                    try:
+                        output = b""
+                        deadline = time.monotonic() + 10
+                        while b"Press any key" not in output and time.monotonic() < deadline:
+                            if select.select([master], [], [], 0.1)[0]:
+                                output += os.read(master, 65536)
+                        self.assertIn(b"Exit status: 23.", output)
+                        self.assertIn(b"Press any key", output)
+                        self.assertIsNone(runner.poll())
+                        self.assertEqual((folder / "result").read_text(),
+                                         str(folder) + "\nspaces; $(literal)\ndouble 'quotes'\nline\nbreak\n")
+                        self.assertIn(command, (home / ".bash_history").read_text())
+                        os.write(master, b"x")
+                        self.assertEqual(runner.wait(timeout=5), 23)
+                    finally:
+                        if runner.poll() is None:
+                            runner.kill()
+                            runner.wait()
+            finally:
+                os.close(master)
+                os.close(slave)
 
     def test_console_shortcut_uses_native_tab_action_with_activation_context(self):
         with patch.dict(os.environ, {"XDG_ACTIVATION_TOKEN": "test-token",
@@ -160,6 +206,47 @@ class HelperScriptTest(unittest.TestCase):
         files, context = application.launch.call_args.args
         self.assertEqual(files, [])
         self.assertIn("DESKTOP_STARTUP_ID=test-startup", context.get_environment())
+
+    def test_terminal_browser_link_uses_the_desktop_handler_without_browser_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            config = workspace / "config"
+            config.mkdir()
+            applications = workspace / "data" / "applications"
+            applications.mkdir(parents=True)
+            (config / "mimeapps.list").write_text(
+                "[Default Applications]\nx-scheme-handler/https=browser-fixture.desktop;\n")
+            browser = workspace / "browser"
+            browser.write_text("#!/bin/sh\nprintf 'Browser stdout\\n'\nprintf 'Browser stderr\\n' >&2\n"
+                               "printf '%s\\n' \"$@\" > \"$HOME/args\"\nmv \"$HOME/args\" \"$HOME/result\"\n")
+            browser.chmod(0o700)
+            (applications / "browser-fixture.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=Fixture browser\n"
+                f'Exec="{browser}" --profile-directory=Personal %U\nMimeType=x-scheme-handler/https;\n')
+            environment = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=str(config),
+                               XDG_CONFIG_DIRS=str(workspace / "system-config"),
+                               XDG_DATA_HOME=str(applications.parent), XDG_DATA_DIRS=str(workspace / "system"),
+                               XDG_CURRENT_DESKTOP="Trinity")
+            local_page = workspace / "Local page.html"
+            local_page.touch()
+            result = workspace / "result"
+            web_url = "https://example.test/login?a=one&b=two"
+            for link, expected in ((web_url, web_url), (local_page.as_uri(), str(local_page))):
+                launch = subprocess.run(["/usr/bin/python3", HELPERS / "trinity-shortcut-helper", link],
+                                        env=environment, capture_output=True, text=True, timeout=5, check=True)
+                self.assertEqual((launch.stdout, launch.stderr), ("", ""))
+                deadline = time.monotonic() + 5
+                while not result.is_file() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertEqual(result.read_text().splitlines(), ["--profile-directory=Personal", expected])
+                result.unlink()
+
+            with (applications / "browser-fixture.desktop").open("a") as desktop:
+                desktop.write(f"Path={workspace / 'missing'}\n")
+            launch = subprocess.run(["/usr/bin/python3", HELPERS / "trinity-shortcut-helper", web_url],
+                                    env=environment, capture_output=True, text=True, timeout=5)
+            self.assertNotEqual(launch.returncode, 0)
+            self.assertIn("Failed to change to directory", launch.stderr)
 
     def test_brightness_zero_updates_every_control_and_unique_monitor(self):
         controls = {code: 100 for code in ("10", "12", "16", "18", "1a")}

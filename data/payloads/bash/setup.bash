@@ -60,13 +60,13 @@ if [[ ${TERM:-dumb} != dumb && ! ${_BASH_STARSHIP_INITIALIZED-} ]] &&
     _BASH_STARSHIP_INITIALIZED=1
 fi
 
-# Show fetch once per interactive terminal shell, before the first prompt.
+# Show Fastfetch once per interactive terminal shell, before the first prompt.
 # Interactive command runners (bash -ic) and redirected streams skip it.
 if [[ -t 0 && -t 1 && -t 2 && ${TERM:-dumb} != dumb &&
       ! ${BASH_EXECUTION_STRING+x} && ! ${_BASH_FETCH_SHOWN-} ]] &&
-   command -v fetch >/dev/null 2>&1; then
+   command -v fastfetch >/dev/null 2>&1; then
     _BASH_FETCH_SHOWN=1
-    fetch --infinite
+    fastfetch
 fi
 
 # Activate Homebrew and Mise tool paths.

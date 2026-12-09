@@ -1,8 +1,8 @@
 # Development
 
-WinQ4 uses Vala, GTK 3, GLib/GIO, and Meson. GtkBuilder files define the interface beside the Vala files that control it. The minimum native libraries are GLib 2.84, GTK 3.24, and JSON-GLib 1.8. Q4OS's GTK theme styles the controls, and the window manager draws the frame and title bar.
+XPQ4+ uses Vala, GTK 3, GLib/GIO, and Meson. GtkBuilder files define the interface beside the Vala files that control it. The minimum native libraries are GLib 2.84, GTK 3.24, and JSON-GLib 1.8. Q4OS's GTK theme styles the controls, and the window manager draws the frame and title bar.
 
-File paths refer to the source checkout, and build commands run from the project root.
+File paths refer to the source checkout, and build commands run from the project root. The configuration payloads and test coverage are documented alongside their source. [Setup data](../data/README.md), [test coverage](../tests/README.md)
 
 ## Tools and building
 
@@ -26,7 +26,7 @@ Install the native dependencies on Q4OS 6 Trinity, then run the project tasks. T
 
 ```sh
 sudo apt install valac build-essential pkg-config \
-  libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev gettext shared-mime-info \
+  libgtk-3-dev libjson-glib-dev tdelibs14-trinity-dev libxrandr-dev libdbusmenu-gtk3-dev gettext shared-mime-info \
   debhelper desktop-file-utils appstream dbus-x11 xvfb xauth \
   python3 python3-gi python3-venv pipx
 mise trust
@@ -46,7 +46,7 @@ Install Debian's `meson` and `ninja-build` packages as well before building a pa
 ```sh
 sudo apt install meson ninja-build
 mise run package
-sudo apt install ../winq4_0.3.24-1_amd64.deb
+sudo apt install ../winq4_0.3.43-1_amd64.deb
 winq4
 ```
 
@@ -81,9 +81,9 @@ Both modes verify the package's source, metadata and checksums, and recheck thei
 
 Run it from the desktop account, without `sudo`. It requires Debian's APT and dpkg tools, Python 3, curl, sudo and GLib's `gapplication` and `gdbus` commands. It uses a native temporary package installation because the application's installed helper and polkit policy provide administrator operations.
 
-If WinQ4 is already installed, the launcher uses `dpkg-repack` to preserve its current package files, then restores them with the previous automatic, manual and held package status when the session ends. It installs `dpkg-repack` if needed. If WinQ4 was absent, it removes only that temporary package. It does not purge settings, remove dependencies, or undo choices applied in the application.
+If XPQ4+ is already installed, the launcher uses `dpkg-repack` to preserve its current package files, then restores them with the previous automatic, manual and held package status when the session ends. It installs `dpkg-repack` if needed. If XPQ4+ was absent, it removes only that temporary package. It does not purge settings, remove dependencies, or undo choices applied in the application.
 
-Recovery files are held under `~/.local/state/winq4/launcher/`, or the equivalent `$XDG_STATE_HOME` directory. Normal completion removes the session files. If package cleanup fails, its archive and session record remain there for recovery. Reinstall the archive in `previous/` and restore its package status from `session.json`; if there was no previous package, remove WinQ4 with `sudo dpkg --remove winq4`. Interruptions request the application's normal quit action and wait for its current operation before restoring or removing the package. Close an already running WinQ4 before starting the launcher.
+Recovery files are held under `~/.local/state/winq4/launcher/`, or the equivalent `$XDG_STATE_HOME` directory. Normal completion removes the session files. If package cleanup fails, its archive and session record remain there for recovery. Reinstall the archive in `previous/` and restore its package status from `session.json`; if there was no previous package, remove XPQ4+ with `sudo dpkg --remove winq4`. Interruptions request the application's normal quit action and wait for its current operation before restoring or removing the package. Close an already running XPQ4+ before starting the launcher.
 
 ## Isolated checks
 

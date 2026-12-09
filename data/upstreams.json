@@ -1,6 +1,58 @@
 {
   "schema": 1,
   "artifacts": {
+    "openmouse-desktop": {
+      "url": "https://raw.githubusercontent.com/OpenMouse-Project/Desktop/v1.5.0/install-linux.sh",
+      "version": "v1.5.0",
+      "format": "installer",
+      "sha256": "0a73a7d1f0405d8543d01a885270b78bce9a6072505d1bc98afb631a70d630ab",
+      "bytes": 30663
+    },
+    "shotcake": {
+      "url": "https://github.com/RisPNG/shotcake/releases/download/v0.2.0/shotcake_0.2.0_amd64.deb",
+      "version": "v0.2.0",
+      "format": "deb",
+      "package": "shotcake",
+      "package_version": "0.2.0",
+      "sha256": "de7b71efac3648533c6d90dd290ceb63f894a2a3fbce4979f83d57ed037a4ea5",
+      "bytes": 567740
+    },
+    "sunshine": {
+      "url": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/sunshine_2026.914.233613-1%2Bdebiantrixie_amd64.deb",
+      "version": "v2026.914.233613",
+      "format": "deb",
+      "package": "sunshine",
+      "package_version": "2026.914.233613-1+debiantrixie",
+      "sha256": "a86f858cbae57f60ecebd445402ee0295c1c057b857bd45d44c2ea2d255cbbfb",
+      "bytes": 13595884
+    },
+    "moonlight": {
+      "url": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0-x86_64.AppImage",
+      "version": "v6.2.0",
+      "format": "appimage",
+      "sha256": "787b0dcbd42ae90620e76fb8d77d7c441ba6473a91c2d7fc3a0fc2466f992437",
+      "bytes": 54032888
+    },
+    "zerotier": {
+      "url": "https://download.zerotier.com/debian/trixie/pool/main/z/zerotier-one/zerotier-one_1.16.2_amd64.deb",
+      "version": "1.16.2",
+      "format": "deb",
+      "package": "zerotier-one",
+      "package_version": "1.16.2",
+      "services": ["zerotier-one.service"],
+      "sha256": "75589dbdc989546629e8676b186b1e7854b3fa3b5dac061b93f8c8e427af2b13",
+      "bytes": 3196632
+    },
+    "porthouse": {
+      "url": "https://github.com/RisPNG/porthouse/releases/download/v0.3.1/porthouse-debian-13-0.3.1-amd64.deb",
+      "version": "v0.3.1",
+      "format": "deb",
+      "package": "porthouse",
+      "package_version": "0.3.1",
+      "services": ["porthouse-server.service", "porthouse-client.service"],
+      "sha256": "bdd0c06cfc27e9615481a3a0b41963055203e94d9e0ea8e57918547dad629a07",
+      "bytes": 5075722
+    },
     "monaspace-krypton": {
       "url": "https://raw.githubusercontent.com/githubnext/monaspace/f31794b6e9e65698a062262e2f826f679dcb7070/",
       "version": "v1.400",

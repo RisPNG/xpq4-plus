@@ -21,11 +21,15 @@ def call(destination, path, interface, method, parameters=None):
 
 
 @contextlib.contextmanager
-def locked(name):
+def locked(name, wait=True):
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
     with (runtime / f"winq4-shortcut-{name}.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
 
 
 def terminal():
@@ -42,6 +46,19 @@ def terminal():
              GLib.Variant("(sava{sv})", ("new-tab", [], platform)))
     else:
         subprocess.Popen(command)
+
+
+def launch_browser(application, uri):
+    context = Gio.AppLaunchContext()
+    if startup_id := os.environ.get("DESKTOP_STARTUP_ID"):
+        context.setenv("DESKTOP_STARTUP_ID", startup_id)
+    if uri is None:
+        launched = application.launch([], context)
+    else:
+        flags = GLib.SpawnFlags.STDOUT_TO_DEV_NULL | GLib.SpawnFlags.STDERR_TO_DEV_NULL
+        launched = application.launch_uris_as_manager([uri], context, flags)
+    if not launched:
+        raise RuntimeError("Could not launch the selected browser.")
 
 
 def browser():
@@ -74,42 +91,149 @@ def browser():
         if application is None:
             subprocess.Popen([*command, new_tab])
         else:
-            context = Gio.AppLaunchContext()
-            if startup_id := os.environ.get("DESKTOP_STARTUP_ID"):
-                context.setenv("DESKTOP_STARTUP_ID", startup_id)
-            if new_tab is None:
-                application.launch([], context)
-            else:
-                application.launch_uris([new_tab], context)
+            launch_browser(application, new_tab)
         return
 
     subprocess.Popen(["/opt/trinity/bin/kfmclient", "openBrowser"])
 
 
-def capture():
-    tools = {
-        "Screenshot": ["/usr/bin/gnome-screenshot", "--interactive"],
-        "Screen recording": ["/usr/bin/simplescreenrecorder"],
-    }
-    available = {label: command for label, command in tools.items() if os.access(command[0], os.X_OK)}
-    if not available:
-        raise RuntimeError("Install GNOME Screenshot or SimpleScreenRecorder to capture the screen.")
+def smile():
+    application = "it.mijorus.smile"
+    command = ["/usr/bin/flatpak", "run", application]
+    if not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
+        subprocess.Popen(command)
+        return
 
-    if len(available) == 1:
-        command = next(iter(available.values()))
-    else:
-        menu = ["/opt/trinity/bin/kdialog", "--title", "Screen capture",
-                "--menu", "Choose what to capture."]
-        for label in available:
-            menu.extend([label, label])
-        with subprocess.Popen(menu, stdout=subprocess.PIPE, text=True) as chooser:
-            status = chooser.wait()
-            if status == 1:
+    from Xlib import X, XK, Xatom, display, error, protocol
+    from Xlib.ext import xtest
+
+    with locked("smile", wait=False) as acquired:
+        if not acquired:
+            return
+        with contextlib.closing(display.Display()) as connection:
+            root = connection.screen().root
+            active_atom = connection.intern_atom("_NET_ACTIVE_WINDOW")
+            app_id_atom = connection.intern_atom("_GTK_APPLICATION_ID")
+            clients_atom = connection.intern_atom("_NET_CLIENT_LIST_STACKING")
+
+            def active_window():
+                active = root.get_full_property(active_atom, Xatom.WINDOW)
+                return int(active.value[0]) if active is not None and len(active.value) else 0
+
+            def is_picker(window):
+                try:
+                    resource = connection.create_resource_object("window", window)
+                    app_id = resource.get_full_property(app_id_atom, X.AnyPropertyType)
+                    return app_id is not None and app_id.value.rstrip(b"\0") == application.encode()
+                except error.BadWindow:
+                    return False
+
+            target = active_window()
+            if target and is_picker(target):
+                subprocess.Popen(command)
                 return
-            if status != 0:
-                raise subprocess.CalledProcessError(status, menu)
-            command = available[chooser.stdout.readline().strip()]
-    os.execv(command[0], command)
+
+            root.change_attributes(event_mask=X.PropertyChangeMask)
+            loop = GLib.MainLoop()
+            picker_seen = False
+            paste_deadline = None
+            return_deadline = None
+            launch_deadline = time.monotonic() + 5
+
+            def finish():
+                loop.quit()
+                return GLib.SOURCE_REMOVE
+
+            def activate_picker():
+                current = active_window()
+                if picker_seen or (current and is_picker(current)):
+                    return GLib.SOURCE_REMOVE
+                if current != target or time.monotonic() >= launch_deadline:
+                    return finish()
+
+                clients = root.get_full_property(clients_atom, Xatom.WINDOW)
+                for window in reversed(clients.value if clients is not None else []):
+                    if not is_picker(int(window)):
+                        continue
+                    resource = connection.create_resource_object("window", window)
+                    try:
+                        if resource.get_attributes().map_state != X.IsViewable:
+                            continue
+                    except error.BadWindow:
+                        continue
+                    # TWin can reject GTK's activation when Smile unminimizes with an old timestamp.
+                    request = protocol.event.ClientMessage(window=window, client_type=active_atom,
+                                                           data=(32, [2, X.CurrentTime, target, 0, 0]))
+                    root.send_event(request, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+                    connection.flush()
+                    return GLib.SOURCE_REMOVE
+                return GLib.SOURCE_CONTINUE
+
+            def paste():
+                if time.monotonic() >= paste_deadline:
+                    return finish()
+                current = active_window()
+                if current != target:
+                    return GLib.SOURCE_CONTINUE if not current or is_picker(current) else finish()
+
+                focus = connection.get_input_focus().focus
+                try:
+                    while hasattr(focus, "id") and focus.id not in (target, root.id):
+                        focus = focus.query_tree().parent
+                except error.BadWindow:
+                    return finish()
+                if getattr(focus, "id", None) != target:
+                    return GLib.SOURCE_CONTINUE
+
+                pressed = connection.query_keymap()
+                if any(pressed[key // 8] & (1 << (key % 8))
+                       for keys in connection.get_modifier_mapping() for key in keys if key):
+                    return GLib.SOURCE_CONTINUE
+                control = connection.keysym_to_keycode(XK.string_to_keysym("Control_L"))
+                letter = connection.keysym_to_keycode(XK.string_to_keysym("v"))
+                if control and letter:
+                    for event, key in ((X.KeyPress, control), (X.KeyPress, letter),
+                                       (X.KeyRelease, letter), (X.KeyRelease, control)):
+                        xtest.fake_input(connection, event, key)
+                    connection.sync()
+                return finish()
+
+            def focus_changed(_file, condition):
+                nonlocal picker_seen, return_deadline
+                if condition & (GLib.IO_HUP | GLib.IO_ERR):
+                    return finish()
+                while connection.pending_events():
+                    connection.next_event()
+                current = active_window()
+                if current and is_picker(current):
+                    picker_seen = True
+                elif picker_seen and paste_deadline is None and return_deadline is None:
+                    # Smile emits its selection as it minimizes, across a separate connection.
+                    return_deadline = GLib.timeout_add(600, finish)
+                return GLib.SOURCE_CONTINUE
+
+            def selected(_bus, _sender, _path, _interface, _signal, parameters):
+                nonlocal paste_deadline, return_deadline
+                if not target or paste_deadline is not None or not parameters.get_child_value(0).get_string():
+                    return
+                if not picker_seen and not is_picker(active_window()):
+                    return
+                if return_deadline is not None:
+                    GLib.source_remove(return_deadline)
+                    return_deadline = None
+                paste_deadline = time.monotonic() + 1.5
+                GLib.timeout_add(30, paste)
+
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            subscription = bus.signal_subscribe(application, application, "CopiedEmojiBroadcast",
+                                                "/it/mijorus/smile/actions", None, Gio.DBusSignalFlags.NONE, selected)
+            GLib.io_add_watch(connection.fileno(), GLib.PRIORITY_DEFAULT,
+                              GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, focus_changed)
+            GLib.timeout_add(80, activate_picker)
+            GLib.timeout_add_seconds(300, finish)
+            subprocess.Popen(command)
+            loop.run()
+            bus.signal_unsubscribe(subscription)
 
 
 def ddc(*args):
@@ -190,12 +314,19 @@ def main():
         os.execvp(command[0], command)
     elif action == ["terminal"]:
         terminal()
-    elif action == ["capture"]:
-        capture()
+    elif action == ["smile"]:
+        smile()
     elif action in (["brightness", "0"], ["brightness", "100"]):
         brightness(int(action[1]))
+    elif len(action) == 1 and ((scheme := GLib.uri_parse_scheme(action[0])) or Path(action[0]).is_file()):
+        uri = action[0] if scheme else Path(action[0]).absolute().as_uri()
+        browser_scheme = "https" if scheme in (None, "file") else scheme
+        application = Gio.AppInfo.get_default_for_uri_scheme(browser_scheme)
+        if not isinstance(application, Gio.DesktopAppInfo):
+            raise RuntimeError(f"No desktop application is registered for {browser_scheme} links.")
+        launch_browser(application, uri)
     else:
-        raise RuntimeError("Usage: trinity-shortcut-helper browser|terminal|capture|brightness 0|brightness 100")
+        raise RuntimeError("Usage: trinity-shortcut-helper URL|browser|terminal|brightness 0|brightness 100")
 
 
 if __name__ == "__main__":
@@ -208,7 +339,7 @@ if __name__ == "__main__":
             call("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                  "org.freedesktop.Notifications", "Notify",
                  GLib.Variant("(susssasa{sv}i)",
-                              ("WinQ4", 0, "dialog-warning",
+                              ("XPQ4+", 0, "dialog-warning",
                                "Shortcut failed", message[:1800], [], {}, -1)))
         except Exception:
             pass

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+case ${1-} in
+    ""|*[!0-9]*) exit 2 ;;
+esac
+[ "$1" -gt 0 ] || exit 2
+
+video="$HOME/Videos/dvdscreensavermaker-1080p-3600-185899.mp4"
+[ -f "$video" ] && [ -r "$video" ] || exit 1
+
+exec /usr/bin/mpv --no-config --load-scripts=no --terminal=no --no-audio \
+    --loop-file=inf --osc=no --osd-level=0 --input-default-bindings=no \
+    --input-vo-keyboard=no --input-cursor=no --stop-screensaver=no \
+    --vo=gpu,x11 --gpu-context=x11egl --wid="$1" -- "$video"

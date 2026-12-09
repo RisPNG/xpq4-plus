@@ -10,6 +10,7 @@ from pathlib import Path
 
 GOOGLE = "485bf7d3-0215-45af-87dc-538868000001"
 YOUTUBE = "https://www.youtube.com/results?search_query={searchTerms}"
+NATIVE_PREFERENCES = Path("/opt/vivaldi/resources/vivaldi/prefs_definitions.json")
 SEARCH_PREFS = {
     "guid": "template_url_data",
     "guid_private": "private_template_url_data",
@@ -28,7 +29,22 @@ def speed_dial_folders(bookmark):
         yield from speed_dial_folders(child)
 
 
-def profile_matches(profile):
+def without_stock_web_panels(web_panels, stock_panels):
+    elements = []
+    for panel in web_panels.get("elements", stock_panels.values()):
+        stock = stock_panels.get(panel["id"])
+        if stock is None or any(panel.get(key) != stock.get(key) for key in ("url", "title", "mobileMode", "zoom")):
+            elements.append(panel)
+
+    retained = {panel["id"] for panel in elements}
+    removed = {panel["id"]: panel for panel in web_panels.get("removed_elements", []) if panel["id"] not in retained}
+    for identity, panel in stock_panels.items():
+        if identity not in retained:
+            removed.setdefault(identity, panel)
+    return {"elements": elements, "removed_elements": list(removed.values())}
+
+
+def profile_matches(profile, stock_panels):
     preferences = json.loads((profile / "Preferences").read_text())
     defaults = preferences.get("default_search_provider", {})
     templates = preferences.get("default_search_provider_data", {})
@@ -37,7 +53,15 @@ def profile_matches(profile):
             return False
     if templates.get("mirrored_template_url_data", {}).get("synced_guid") != GOOGLE:
         return False
-    bookmark_settings = preferences.get("vivaldi", {}).get("bookmarks", {})
+    vivaldi = preferences.get("vivaldi", {})
+    web_panels = vivaldi.get("panels", {}).get("web", {})
+    expected_web_panels = without_stock_web_panels(web_panels, stock_panels)
+    if any(web_panels.get(key) != value for key, value in expected_web_panels.items()):
+        return False
+    toolbar = vivaldi.get("toolbars", {}).get("panel", [])
+    if any(panel["id"] in toolbar for panel in expected_web_panels["removed_elements"]):
+        return False
+    bookmark_settings = vivaldi.get("bookmarks", {})
     if not bookmark_settings.get("language") or bookmark_settings.get("version") in (None, "", "0"):
         return False
     bookmarks = json.loads((profile / "Bookmarks").read_text())
@@ -203,18 +227,22 @@ try:
     source = Path(directory)
     if (source.parent / "SingletonLock").is_symlink():
         sys.exit("Close Vivaldi before changing its profile preferences.")
+    stock_elements = json.loads(NATIVE_PREFERENCES.read_text())["vivaldi"]["panels"]["web"]["elements"]["default"]
+    stock_panels = {panel["id"]: panel for panel in stock_elements}
     if action == "inspect":
         initialized = all((source / name).is_file() for name in ("Preferences", "Bookmarks", "Web Data"))
-        print("matching" if initialized and profile_matches(source) else "different")
+        print("matching" if initialized and profile_matches(source, stock_panels) else "different")
     else:
         stage = Path(arguments[0])
         staged_profile = stage / "Default"
         staged_profile.mkdir(mode=0o700)
+        web_panels = {}
         if source.joinpath("Preferences").exists():
             preferences = json.loads((source / "Preferences").read_text())
             search = {"default_search_provider", "default_search_provider_data"}
             staging_preferences = {key: preferences[key] for key in search & preferences.keys()}
             language = preferences.get("vivaldi", {}).get("bookmarks", {}).get("language")
+            web_panels = preferences.get("vivaldi", {}).get("panels", {}).get("web", {})
             if language:
                 staging_preferences["vivaldi"] = {"bookmarks": {"language": language}}
             (staged_profile / "Preferences").write_text(json.dumps(staging_preferences))
@@ -234,7 +262,17 @@ try:
             for folder in speed_dial_folders(root):
                 del folder["meta_info"]["Speeddial"]
         (staged_profile / "Bookmarks").write_text(json.dumps(bookmarks, ensure_ascii=False))
-        if not profile_matches(staged_profile):
+        staged_preferences_path = staged_profile / "Preferences"
+        staged_preferences = json.loads(staged_preferences_path.read_text())
+        staged_vivaldi = staged_preferences["vivaldi"]
+        clean_web_panels = without_stock_web_panels(web_panels, stock_panels)
+        staged_vivaldi.setdefault("panels", {}).setdefault("web", {}).update(clean_web_panels)
+        toolbar = staged_vivaldi.get("toolbars", {}).get("panel", [])
+        if toolbar:
+            removed_ids = {panel["id"] for panel in clean_web_panels["removed_elements"]}
+            staged_vivaldi["toolbars"]["panel"] = [item for item in toolbar if item not in removed_ids]
+        staged_preferences_path.write_text(json.dumps(staged_preferences, ensure_ascii=False))
+        if not profile_matches(staged_profile, stock_panels):
             raise ValueError("Vivaldi's saved profile did not match the requested settings.")
 except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
     sys.exit(str(error))

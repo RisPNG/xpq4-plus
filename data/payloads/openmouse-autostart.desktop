@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=OpenMouse Desktop
+Exec="$DATA/openmouse-desktop/openmouse-desktop" --autostart
+Hidden=false
+X-GNOME-Autostart-enabled=true

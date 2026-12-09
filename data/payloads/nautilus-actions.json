@@ -33,24 +33,13 @@
       ]
     },
     {
-      "id": "winq4-open-terminal",
-      "type": "command",
-      "label": "Open in Terminal Tab",
-      "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" terminal %U",
-      "use_shell": false,
-      "use_v1_interpolation": false,
-      "show_if_true": "test -x /usr/bin/kgx && printf true",
-      "max_items": 1,
-      "filetypes": ["directory"]
-    },
-    {
       "id": "winq4-execute-command",
       "type": "command",
       "label": "Execute command here",
       "command_line": "\"$DATA/winq4/helpers/winq4-nautilus-action\" execute %U",
       "use_shell": false,
       "use_v1_interpolation": false,
-      "show_if_true": "test -x /usr/bin/kgx && printf true",
+      "show_if_true": "test -x /usr/bin/blackbox-terminal && printf true",
       "max_items": 1,
       "filetypes": ["directory"]
     },

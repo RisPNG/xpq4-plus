@@ -19,7 +19,7 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Posix.geteuid () == 0 || (Environment.get_variable ("DISPLAY") ?? "") == "" ||
                 (Environment.get_variable ("TDE_FULL_SESSION") != "true" && Environment.get_variable ("QDSK_SESSION") != "trinity"))
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from your Trinity desktop to configure its panel.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from your Trinity desktop to configure its panel.");
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE))
                 return new Assessment (OptionState.UNAVAILABLE, "Install Trinity's configuration tools to configure its panel.");
             if (!FileUtils.test (POWER_MANAGER, FileTest.IS_EXECUTABLE) ||
@@ -59,7 +59,7 @@ namespace WinQ4 {
             var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/tray-order.py", ResourceLookupFlags.NONE);
             var entry = new KeyFile ();
             entry.set_string ("Desktop Entry", "Type", "Application");
-            entry.set_string ("Desktop Entry", "Name", "WinQ4 tray icon order");
+            entry.set_string ("Desktop Entry", "Name", "XPQ4+ tray icon order");
             var command = PYTHON + " \"" + helper.get_path ().replace ("\\", "\\\\").replace ("\"", "\\\"")
                 .replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%") + "\" watch \"" +
                 tray_file.replace ("\\", "\\\\").replace ("\"", "\\\"")
@@ -179,6 +179,53 @@ namespace WinQ4 {
         }
     }
 
+    public class TrinityStatusNotifierOperation : ConfigurationOperation {
+        private const string WATCHER = "org.kde.StatusNotifierWatcher";
+        private string bridge = Path.build_filename (Environment.get_user_data_dir (), "winq4", "helpers", "winq4-status-notifier-host");
+
+        public TrinityStatusNotifierOperation (string identity, Json.Object specification) {
+            base (identity, specification);
+        }
+
+        public override async Assessment inspect (Cancellable? cancellable) throws Error {
+            if (Posix.geteuid () == 0 || (Environment.get_variable ("DISPLAY") ?? "") == "" ||
+                (Environment.get_variable ("TDE_FULL_SESSION") != "true" && Environment.get_variable ("QDSK_SESSION") != "trinity"))
+                return new Assessment (OptionState.UNAVAILABLE, "Sign in to a Trinity X11 session to set up StatusNotifierItem.");
+
+            var state = yield base.inspect (cancellable);
+            if (state.state == OptionState.MATCHING && !(yield host_registered (cancellable)))
+                return new Assessment (OptionState.PARTIAL, "The tray bridge is set to start at login. There is no active StatusNotifierItem host in this session.");
+            return state;
+        }
+
+        public override async void apply (Cancellable? cancellable) throws Error {
+            yield base.apply (cancellable);
+            if (yield host_registered (cancellable))
+                return;
+
+            var launch = new Subprocess.newv ({ bridge, "--fork" },
+                SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE);
+            yield launch.wait_check_async (cancellable);
+            if (!(yield host_registered (cancellable)))
+                throw new IOError.FAILED ("The session's StatusNotifierItem watcher has no active tray host.");
+            output ("Started the StatusNotifierItem host for Trinity.");
+        }
+
+        private async bool host_registered (Cancellable? cancellable) throws Error {
+            var bus = yield Bus.get (BusType.SESSION, cancellable);
+            try {
+                var result = yield bus.call (WATCHER, "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties", "Get",
+                    new Variant ("(ss)", WATCHER, "IsStatusNotifierHostRegistered"), new VariantType ("(v)"),
+                    DBusCallFlags.NO_AUTO_START, 1000, cancellable);
+                return result.get_child_value (0).get_variant ().get_boolean ();
+            } catch (DBusError.SERVICE_UNKNOWN error) {
+                return false;
+            } catch (DBusError.NAME_HAS_NO_OWNER error) {
+                return false;
+            }
+        }
+    }
+
     public class TrinityDesktopIconsOperation : Operation {
         private const string READ_CONFIG = "/opt/trinity/bin/kreadconfig";
         private const string WRITE_CONFIG = "/opt/trinity/bin/kwriteconfig";
@@ -194,7 +241,7 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Posix.geteuid () == 0 || (Environment.get_variable ("DISPLAY") ?? "") == "" ||
                 (Environment.get_variable ("TDE_FULL_SESSION") != "true" && Environment.get_variable ("QDSK_SESSION") != "trinity"))
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from your Trinity desktop to configure its icons.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from your Trinity desktop to configure its icons.");
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test (TDE_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (DESKTOP_DATA, FileTest.IS_DIR))
                 return new Assessment (OptionState.UNAVAILABLE, "Install Trinity's desktop components to configure its icons.");

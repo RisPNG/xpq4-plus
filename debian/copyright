@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: WinQ4
+Upstream-Name: XPQ4+
 Upstream-Contact: Ris Peng <hello@rispeng.com>
-Source: https://github.com/RisPNG/winq4
+Source: https://github.com/RisPNG/xpq4-plus
 
 Files: *
 Copyright: 2026 NIK FARIS AIMAN BIN NIK RAHIMAN
@@ -16,7 +16,39 @@ Copyright: Antynea and grub-btrfs contributors
 License: GPL-3
  The original source and copyright notices from grub-btrfs v4.14 are retained in these files. The complete GNU General Public License version 3 is supplied in data/recovery/grub-btrfs/grub-btrfs.LICENSE. On Debian systems it is also available at /usr/share/common-licenses/GPL-3.
 
+Files: src/vendor/snixembed/*
+Copyright: 2020 Steef Hegeman
+License: ISC
+ Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+Comment: Source from https://deb.debian.org/debian/pool/main/s/snixembed/snixembed_0.3.3.orig.tar.gz, SHA-256 2e18b852caca081b92bf580d8439f6eb4e85bc28cee5df0932830649940c51bd.
+ The vendored proxy validates and converts four-byte ARGB pixels before passing them to GTK.
+
 Files: data/icons/hicolor/48x48/apps/com.rispeng.WinQ4.png
 Copyright: Microsoft Corporation
 License: Windows-XP-icon
- This icon was supplied as a Windows XP resource. The original terms apply to this file.
+ This icon was supplied as a Windows XP resource and redistributed with permission. The original terms apply to this file.
+
+Files: assets/q4os-logo.webp
+Copyright: Q4OS
+License: Q4OS-logo
+ The Q4OS logo is a third-party asset. Its original terms apply.
+
+Files: assets/linus.png
+Copyright: Linus Media Group
+License: Linus-Tech-Tips-image
+ Fetched from https://youtu.be/mfv0V1SxbNA and upscaled with waifu2x. The original terms apply to this image.
+
+Files: data/payloads/app-icons/moonlight.svg
+Copyright: Moonlight Game Streaming Project contributors
+License: GPL-3+
+Comment: The unmodified icon is from Moonlight Qt v6.2.0.
+
+Files: data/payloads/app-icons/qview.png
+Copyright: jurplel and qView contributors
+License: GPL-3+
+Comment: The unmodified icon is from qView 7.1.
+
+License: GPL-3+
+ The included application icons may be redistributed under version 3 of the GNU General Public License or any later version. The complete version 3 license is available at /usr/share/common-licenses/GPL-3.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Moonlight
+Comment=Stream games and apps from a remote PC
+Exec="$HOME/AppImages/moonlight.appimage"
+Icon=$DATA/winq4/icons/moonlight.svg
+Terminal=false
+Categories=Game;

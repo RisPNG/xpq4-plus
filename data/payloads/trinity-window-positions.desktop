@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=XPQ4+ window positions
+Exec=/usr/bin/python3 "$DATA/winq4/helpers/window-positions.py"
+OnlyShowIn=TDE;
+X-TDE-autostart-phase=2

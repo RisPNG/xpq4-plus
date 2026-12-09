@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sunshine
+Exec=/usr/bin/sunshine
+TryExec=/usr/bin/sunshine
+Terminal=false

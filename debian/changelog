@@ -1,3 +1,132 @@
+winq4 (0.3.43-1) unstable; urgency=medium
+
+  * Run typed commands from Nautilus's address bar and remove the extra terminal tab action.
+  * Show Fastfetch at interactive terminal startup and improve Nautilus media thumbnails.
+  * Show StatusNotifierItem app icons in the Trinity system tray.
+  * Prepare the first public XPQ4+ release.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 09:52:03 +0800
+
+winq4 (0.3.42-1) unstable; urgency=medium
+
+  * Use XPQ4+ as the application display name.
+  * Open Vivaldi from the Start menu's Web Browser entry.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 09:32:22 +0800
+
+winq4 (0.3.41-1) unstable; urgency=medium
+
+  * Add a native Trinity video screen saver and a per-monitor show desktop shortcut.
+  * Bind monitor restore to Super+equals and configure Smile background paste.
+  * Use Nautilus's native GTK icon theme throughout its window.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 09:14:48 +0800
+
+winq4 (0.3.40-1) unstable; urgency=medium
+
+  * Apply the Moonlight streaming preferences when installing Moonlight.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 08:38:28 +0800
+
+winq4 (0.3.39-1) unstable; urgency=medium
+
+  * Remove the standalone Force Quit option.
+
+ -- Ris Peng <hello@rispeng.com>  Wed, 09 Dec 2026 08:25:30 +0800
+
+winq4 (0.3.38-1) unstable; urgency=medium
+
+  * Add Nautilus, GTK file chooser, and Black Box preferences.
+  * Add Force Quit, desktop input preferences, Sushi, File Roller, and Sublime Text.
+  * Apply the Miubomz Vivaldi bookmark and web-panel preferences.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 23:49:21 +0800
+
+winq4 (0.3.37-1) unstable; urgency=medium
+
+  * Lock the Trinity session with Super+L.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 23:32:12 +0800
+
+winq4 (0.3.36-1) unstable; urgency=medium
+
+  * Install Shotcake and open its capture selector with Print Screen.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 23:22:00 +0800
+
+winq4 (0.3.35-1) unstable; urgency=medium
+
+  * Use the official Moonlight and qView icons in the Trinity Start menu.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 23:14:27 +0800
+
+winq4 (0.3.34-1) unstable; urgency=medium
+
+  * Remember normal window positions by application.
+  * Open external file and folder requests in Nautilus tabs.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 20:55:38 +0800
+
+winq4 (0.3.33-1) unstable; urgency=medium
+
+  * Center new Trinity windows and remember the Software Centre position.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 20:43:13 +0800
+
+winq4 (0.3.32-1) unstable; urgency=medium
+
+  * Configure Trinity desktop icon spacing, tooltips, menus, and mouse actions.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 20:08:15 +0800
+
+winq4 (0.3.31-1) unstable; urgency=medium
+
+  * Keep browser process output out of terminal link launches.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 19:23:08 +0800
+
+winq4 (0.3.30-1) unstable; urgency=medium
+
+  * Use Black Box for Nautilus command execution.
+  * Remove screen capture and recording choices.
+  * Add OpenMouse Desktop, Sunshine, Moonlight, ZeroTier, and Porthouse.
+  * Keep the local Start menu shortcut out of Moonlight keyboard capture.
+  * Repair older Vivaldi launchers for GitHub CLI and other web links.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 18:38:45 +0800
+
+winq4 (0.3.29-1) unstable; urgency=medium
+
+  * Configure TDEPowersave schemes, battery thresholds, and button actions.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 18:12:24 +0800
+
+winq4 (0.3.28-1) unstable; urgency=medium
+
+  * Open Spectacle with Print Screen in Trinity.
+  * Use Fetch's default animation duration when opening a Bash shell.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 17:42:59 +0800
+
+winq4 (0.3.27-1) unstable; urgency=medium
+
+  * Require Fastfetch to load the correct distribution logo when setting up Fetch.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 17:36:11 +0800
+
+winq4 (0.3.26-1) unstable; urgency=medium
+
+  * Detect the active Trinity desktop when Nautilus starts through D-Bus.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 17:22:35 +0800
+
+winq4 (0.3.25-1) unstable; urgency=medium
+
+  * Add an optional classic menu bar, parent navigation, tabs, and folder tasks to Nautilus.
+  * Update Nautilus colors and icons from the native Trinity theme while it is running.
+
+ -- Ris Peng <hello@rispeng.com>  Tue, 08 Dec 2026 16:36:34 +0800
+
 winq4 (0.3.24-1) unstable; urgency=medium
 
   * Preserve native Trinity deletion markers when applying Nautilus window rules.

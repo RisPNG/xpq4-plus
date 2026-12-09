@@ -19,7 +19,7 @@ namespace WinQ4 {
             var kind = specification.get_string_member ("kind");
             if (kind == "apt" || kind == "system") {
                 if (!FileUtils.test (Config.HELPER_PATH, FileTest.IS_EXECUTABLE))
-                    return new Assessment (OptionState.UNAVAILABLE, "Install WinQ4's administrator helper to manage this system option.");
+                    return new Assessment (OptionState.UNAVAILABLE, "Install XPQ4+'s administrator helper to manage this system option.");
                 string report;
                 if (identity == "system-root-mc-skin" || identity == "system-passwordless-admin")
                     report = yield run_administrator ("inspect", identity, cancellable);

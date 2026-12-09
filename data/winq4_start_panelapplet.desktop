@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Plugin
-Name=WinQ4 Start button
+Name=XPQ4+ Start button
 Hidden=true
 X-TDE-Library=winq4_start_panelapplet.so
 X-TDE-UniqueApplet=true

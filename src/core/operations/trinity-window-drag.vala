@@ -12,11 +12,11 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Environment.get_variable ("TDE_FULL_SESSION") != "true" ||
                 (Environment.get_variable ("DISPLAY") ?? "") == "")
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from a Trinity X11 session to configure window dragging.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from a Trinity X11 session to configure window dragging.");
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test (DCOP, FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test ("/usr/lib/python3/dist-packages/Xlib/display.py", FileTest.IS_REGULAR))
-                return new Assessment (OptionState.UNAVAILABLE, "Trinity and the WinQ4 X11 dependencies are required.");
+                return new Assessment (OptionState.UNAVAILABLE, "Trinity and the XPQ4+ X11 dependencies are required.");
             return yield configure_window_drag (false, cancellable);
         }
 
@@ -30,7 +30,7 @@ namespace WinQ4 {
             var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/helpers/window-drag.py", ResourceLookupFlags.NONE);
             var entry = new KeyFile ();
             entry.set_string ("Desktop Entry", "Type", "Application");
-            entry.set_string ("Desktop Entry", "Name", "WinQ4 window dragging");
+            entry.set_string ("Desktop Entry", "Name", "XPQ4+ window dragging");
             var executable = helper.get_path ().replace ("\\", "\\\\").replace ("\"", "\\\"")
                 .replace ("`", "\\`").replace ("$", "\\$").replace ("%", "%%");
             entry.set_string ("Desktop Entry", "Exec", PYTHON + " \"" + executable + "\"");

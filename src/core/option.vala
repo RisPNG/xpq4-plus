@@ -220,11 +220,20 @@ namespace WinQ4 {
                 case "trinity-clipboard":
                     operation = new TrinityClipboardOperation ();
                     break;
+                case "trinity-smile":
+                    operation = new TrinitySmileOperation (id, specification);
+                    break;
                 case "trinity-window-drag":
                     operation = new TrinityWindowDragOperation ();
                     break;
+                case "trinity-window-placement":
+                    operation = new TrinityWindowPlacementOperation (id, specification);
+                    break;
                 case "trinity-battery-panel":
                     operation = new TrinityBatteryPanelOperation ();
+                    break;
+                case "trinity-status-notifier":
+                    operation = new TrinityStatusNotifierOperation (id, specification);
                     break;
                 case "trinity-desktop-icons":
                     operation = new TrinityDesktopIconsOperation ();

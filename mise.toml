@@ -11,7 +11,7 @@ description = "Configure the native application build"
 run = "meson setup build --prefix=/usr --libexecdir=libexec"
 
 [tasks.build]
-description = "Compile WinQ4"
+description = "Compile XPQ4+"
 run = "meson compile -C build -j 2"
 
 [tasks.test]
@@ -19,7 +19,7 @@ description = "Run native core and operation tests"
 run = "meson test -C build --print-errorlogs"
 
 [tasks.run]
-description = "Run WinQ4 from the build directory"
+description = "Run XPQ4+ from the build directory"
 run = "GSETTINGS_SCHEMA_DIR=build/data build/src/winq4"
 
 [tasks.package]

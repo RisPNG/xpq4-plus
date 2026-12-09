@@ -3,17 +3,36 @@
   <id>com.rispeng.WinQ4</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>0BSD</project_license>
-  <name>WinQ4</name>
+  <name>XPQ4+</name>
   <summary>Choose and apply your Q4OS Trinity setup</summary>
   <developer id="com.rispeng"><name>Ris Peng</name></developer>
   <description>
-    <p>WinQ4 provides selectable desktop, application and system preferences for Q4OS Trinity with the Pure profile. Review the detected state and planned changes, then apply and verify the options you choose.</p>
+    <p>XPQ4+ provides selectable desktop, application and system preferences for Q4OS Trinity with the Pure profile. Review the detected state and planned changes, then apply and verify the options you choose.</p>
   </description>
   <launchable type="desktop-id">com.rispeng.WinQ4.desktop</launchable>
-  <url type="homepage">https://github.com/RisPNG/winq4</url>
-  <url type="bugtracker">https://github.com/RisPNG/winq4/issues</url>
+  <url type="homepage">https://github.com/RisPNG/xpq4-plus</url>
+  <url type="bugtracker">https://github.com/RisPNG/xpq4-plus/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.43" date="2026-12-09"/>
+    <release version="0.3.42" date="2026-12-09"/>
+    <release version="0.3.41" date="2026-12-09"/>
+    <release version="0.3.40" date="2026-12-09"/>
+    <release version="0.3.39" date="2026-12-09"/>
+    <release version="0.3.38" date="2026-12-08"/>
+    <release version="0.3.37" date="2026-12-08"/>
+    <release version="0.3.36" date="2026-12-08"/>
+    <release version="0.3.35" date="2026-12-08"/>
+    <release version="0.3.34" date="2026-12-08"/>
+    <release version="0.3.33" date="2026-12-08"/>
+    <release version="0.3.32" date="2026-12-08"/>
+    <release version="0.3.31" date="2026-12-08"/>
+    <release version="0.3.30" date="2026-12-08"/>
+    <release version="0.3.29" date="2026-12-08"/>
+    <release version="0.3.28" date="2026-12-08"/>
+    <release version="0.3.27" date="2026-12-08"/>
+    <release version="0.3.26" date="2026-12-08"/>
+    <release version="0.3.25" date="2026-12-08"/>
     <release version="0.3.24" date="2026-12-08"/>
     <release version="0.3.23" date="2026-12-08"/>
     <release version="0.3.22" date="2026-12-08"/>

@@ -22,7 +22,7 @@ class PackagePublicationTest(unittest.TestCase):
         self.output = self.root / "output"
         self.output.mkdir()
         self.environment = dict(os.environ, BUILD_COMMIT=COMMIT,
-                                GITHUB_REPOSITORY="RisPNG/winq4", GITHUB_REF="refs/heads/main",
+                                GITHUB_REPOSITORY="RisPNG/xpq4-plus", GITHUB_REF="refs/heads/main",
                                 DEFAULT_BRANCH="main")
         package = self.root / "package/DEBIAN"
         package.mkdir(parents=True)
@@ -132,10 +132,10 @@ elif args[:2] == ['release', 'upload']:
         ref = self.environment["GITHUB_REF"]
         return subprocess.run([
             sys.executable, "-B", str(PROJECT / "dev/package-manifest.py"), str(self.output),
-            "--repository", "RisPNG/winq4", "--commit", commit, "--ref", ref,
+            "--repository", "RisPNG/xpq4-plus", "--commit", commit, "--ref", ref,
             "--tag", ref[10:] if ref.startswith("refs/tags/") else "latest-build",
             "--source-date-epoch", "1791507661",
-            "--workflow-run", "https://github.com/RisPNG/winq4/actions/runs/" + self.environment.get("GITHUB_RUN_ID", "123"),
+            "--workflow-run", "https://github.com/RisPNG/xpq4-plus/actions/runs/" + self.environment.get("GITHUB_RUN_ID", "123"),
         ], text=True, capture_output=True)
 
     def publish(self, state):
@@ -302,7 +302,7 @@ elif args[:2] == ['release', 'upload']:
         self.assertEqual(self.manifest().returncode, 0)
         previous = json.loads((self.output / "build.json").read_text())
         previous.update(tag="v99.0.0", ref="refs/tags/v99.0.0", commit=OTHER_COMMIT,
-                        workflow_run="https://github.com/RisPNG/winq4/actions/runs/122",
+                        workflow_run="https://github.com/RisPNG/xpq4-plus/actions/runs/122",
                         source_date_epoch=1999999999)
         result = self.publish({"existing": False, "releases": {"latest-release": {
             "prerelease": False, "published_manifest": previous,
@@ -317,7 +317,7 @@ elif args[:2] == ['release', 'upload']:
         self.assertEqual(self.manifest().returncode, 0)
         previous = json.loads((self.output / "build.json").read_text())
         previous.update(tag="v0.2.0", ref="refs/tags/v0.2.0", commit=OTHER_COMMIT,
-                        workflow_run="https://github.com/RisPNG/winq4/actions/runs/200")
+                        workflow_run="https://github.com/RisPNG/xpq4-plus/actions/runs/200")
         result = self.publish({"existing": False, "releases": {"latest-release": {
             "prerelease": False, "published_manifest": previous,
             "assets": [{"name": name} for name in ("build.json", "SHA256SUMS", "run.sh", self.archive.name)],
@@ -332,9 +332,9 @@ elif args[:2] == ['release', 'upload']:
         self.environment.update(GITHUB_REF="refs/tags/v0.1.4", GITHUB_RUN_ID="300")
         self.assertEqual(self.manifest().returncode, 0)
         original = json.loads((self.output / "build.json").read_text())
-        original["workflow_run"] = "https://github.com/RisPNG/winq4/actions/runs/100"
+        original["workflow_run"] = "https://github.com/RisPNG/xpq4-plus/actions/runs/100"
         previous = dict(original, tag="v0.2.0", ref="refs/tags/v0.2.0", commit=OTHER_COMMIT,
-                        workflow_run="https://github.com/RisPNG/winq4/actions/runs/200")
+                        workflow_run="https://github.com/RisPNG/xpq4-plus/actions/runs/200")
         result = self.publish({"published_manifest": original, "assets": [{"name": "build.json"}],
                                "releases": {"latest-release": {"prerelease": False,
                                             "published_manifest": previous,
@@ -395,7 +395,7 @@ elif args[:2] == ['release', 'upload']:
         self.environment.update(GITHUB_REF="refs/tags/v0.1.4", GITHUB_RUN_ID="300")
         self.assertEqual(self.manifest().returncode, 0)
         original = json.loads((self.output / "build.json").read_text())
-        original["workflow_run"] = "https://github.com/RisPNG/winq4/actions/runs/100"
+        original["workflow_run"] = "https://github.com/RisPNG/xpq4-plus/actions/runs/100"
         result = self.publish({"published_manifest": original, "assets": [{"name": "build.json"}],
                                "alias_commit": OTHER_COMMIT,
                                "releases": {"latest-release": {

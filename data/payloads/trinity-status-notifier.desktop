@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=StatusNotifierItem tray bridge
+Exec="$DATA/winq4/helpers/winq4-status-notifier-host" --fork
+OnlyShowIn=TDE;
+X-TDE-autostart-phase=0

@@ -61,8 +61,8 @@ elif command == "gapplication":
 elif command == "curl":
     address = next(value for value in arguments if value.startswith("https://"))
     destination = Path(arguments[arguments.index("-o") + 1])
-    if address == "https://api.github.com/repos/RisPNG/winq4":
-        destination.write_text(json.dumps({"full_name": "RisPNG/winq4", "default_branch": "main"}))
+    if address == "https://api.github.com/repos/RisPNG/xpq4-plus":
+        destination.write_text(json.dumps({"full_name": "RisPNG/xpq4-plus", "default_branch": "main"}))
     elif "/commits/" in address:
         reference = urllib.parse.unquote(address.split("/commits/", 1)[1])
         if reference == "tags/latest-release":
@@ -271,9 +271,9 @@ class LauncherTests(unittest.TestCase):
         launcher = LAUNCHER.read_bytes()
         (asset_directory / "run.sh").write_bytes(launcher)
         return {
-            "schema": 1, "repository": "RisPNG/winq4", "commit": commit,
+            "schema": 1, "repository": "RisPNG/xpq4-plus", "commit": commit,
             "ref": reference, "tag": tag, "source_date_epoch": 1791547200,
-            "workflow_run": "https://github.com/RisPNG/winq4/actions/runs/12345",
+            "workflow_run": "https://github.com/RisPNG/xpq4-plus/actions/runs/12345",
             "launcher": {"file": "run.sh", "sha256": hashlib.sha256(launcher).hexdigest(), "bytes": len(launcher)},
             "packages": [{"file": filename, "package": "winq4", "version": version, "architecture": "amd64", "sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)}],
         }
@@ -608,14 +608,14 @@ class ReleaseLauncherTests(LauncherTests):
         downloaded_launcher = self.root / "downloaded-run.sh"
         subprocess.run([
             str(self.root / "bin" / "curl"), "--fail", "--location",
-            "https://github.com/RisPNG/winq4/releases/download/latest-release/run.sh", "-o", str(downloaded_launcher),
+            "https://github.com/RisPNG/xpq4-plus/releases/download/latest-release/run.sh", "-o", str(downloaded_launcher),
         ], env=self.environment, check=True, capture_output=True)
         self.assertEqual(downloaded_launcher.read_bytes(), LAUNCHER.read_bytes())
         self.finish(self.start(launcher=downloaded_launcher))
         self.assertEqual((self.root / "app-installed-files").read_text(), "new files for " + "a" * 40)
         addresses = [next(value for value in event["arguments"] if value.startswith("https://")) for event in self.events() if event["command"] == "curl"]
         build = self.scenario["builds"][0]
-        self.assertIn("https://github.com/RisPNG/winq4/releases/download/" + build["tag"] + "/" + build["packages"][0]["file"], addresses)
+        self.assertIn("https://github.com/RisPNG/xpq4-plus/releases/download/" + build["tag"] + "/" + build["packages"][0]["file"], addresses)
         self.assertFalse(any("/download/latest-release/" in address and address.endswith(".deb") for address in addresses))
         self.assertFalse(any("heads%2Fmain" in address for address in addresses))
 
@@ -671,17 +671,17 @@ class ReleaseLauncherTests(LauncherTests):
         self.scenario["builds"] = [self.build("a" * 40, tag=tag)]
         self.finish(self.start())
         addresses = [next(value for value in event["arguments"] if value.startswith("https://")) for event in self.events() if event["command"] == "curl"]
-        self.assertIn("https://api.github.com/repos/RisPNG/winq4/commits/" + urllib.parse.quote("tags/" + tag, safe=""), addresses)
-        self.assertIn("https://github.com/RisPNG/winq4/releases/download/" + urllib.parse.quote(tag, safe="") + "/build.json", addresses)
+        self.assertIn("https://api.github.com/repos/RisPNG/xpq4-plus/commits/" + urllib.parse.quote("tags/" + tag, safe=""), addresses)
+        self.assertIn("https://github.com/RisPNG/xpq4-plus/releases/download/" + urllib.parse.quote(tag, safe="") + "/build.json", addresses)
 
     def test_same_commit_new_tag_and_workflow_generation_is_selected(self):
         first = self.build("a" * 40, tag="v0.1.4-first")
         second = self.build("a" * 40, tag="v0.1.4-second")
-        second["workflow_run"] = "https://github.com/RisPNG/winq4/actions/runs/12346"
+        second["workflow_run"] = "https://github.com/RisPNG/xpq4-plus/actions/runs/12346"
         self.scenario.update(builds=[first, second], publish_after_manifest=True)
         self.finish(self.start())
         addresses = [next(value for value in event["arguments"] if value.startswith("https://")) for event in self.events() if event["command"] == "curl"]
-        self.assertIn("https://github.com/RisPNG/winq4/releases/download/v0.1.4-second/" + second["packages"][0]["file"], addresses)
+        self.assertIn("https://github.com/RisPNG/xpq4-plus/releases/download/v0.1.4-second/" + second["packages"][0]["file"], addresses)
         self.assertEqual(self.state()["manifest_calls"], 4)
         installs = [event for event in self.events() if event["command"] == "apt-get" and "install" in event["arguments"]]
         self.assertEqual(len(installs), 1)

@@ -2,7 +2,9 @@
 import argparse
 import html
 import os
+import shlex
 import subprocess
+import tempfile
 from urllib.parse import unquote_to_bytes, urlsplit
 
 
@@ -14,11 +16,11 @@ else
     builtin history -a
 fi
 ( builtin eval -- "$1" )
-status=$?
-printf '\nExit status: %s.\nPress any key to close this terminal...' "$status"
+_action_status=$?
+printf '\nExit status: %s.\nPress any key to close this terminal...' "$_action_status"
 IFS= builtin read -r -s -n 1
 printf '\n'
-exit "$status"
+exit "$_action_status"
 '''
 
 
@@ -32,9 +34,12 @@ def local_path(uri):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("copy-name", "copy-path", "copy-uri", "terminal", "execute", "code"))
+    parser.add_argument("action", choices=("copy-name", "copy-path", "copy-uri", "execute", "code"))
+    parser.add_argument("--command", help="Execute a command supplied by Nautilus's location entry.")
     parser.add_argument("uris", nargs="+")
     args = parser.parse_args()
+    if args.command is not None and args.action != "execute":
+        parser.error("--command requires the execute action.")
 
     try:
         if args.action.startswith("copy-"):
@@ -54,17 +59,34 @@ def main():
 
         if args.action == "code":
             subprocess.Popen(["/usr/bin/code", "--new-window", "--", directory])
-        elif args.action == "terminal":
-            subprocess.Popen(["/usr/bin/kgx", "--tab", "--working-directory=" + directory])
         else:
-            result = subprocess.run(["/usr/bin/zenity", "--entry", "--title=Execute command here",
-                                     "--text=" + html.escape(directory) + "\nEnter a Bash command."],
-                                    capture_output=True, text=True)
-            command = result.stdout.removesuffix("\n")
-            if result.returncode == 0 and command.strip():
-                subprocess.Popen(["/usr/bin/kgx", "--working-directory=" + directory,
-                                  "--", "/bin/bash", "-ic", COMMAND_RUNNER, "nautilus-command", command])
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+            command = args.command
+            if command is None:
+                result = subprocess.run(["/usr/bin/zenity", "--entry", "--title=Execute command here", "--width=800",
+                                         "--text=" + html.escape(directory) +
+                                         "\nEnter a Bash command. After it finishes, press any key to close Black Box."],
+                                        capture_output=True, text=True)
+                if result.returncode != 0:
+                    return 0
+                command = result.stdout.removesuffix("\n")
+            if command.strip():
+                shell_command = "exec " + shlex.join([
+                    "/bin/bash", "-ic", COMMAND_RUNNER, "nautilus-command", command,
+                ])
+                arguments = ["/usr/bin/blackbox-terminal", "--working-directory=" + directory,
+                             "--command=" + shell_command]
+                with tempfile.TemporaryFile() as diagnostics:
+                    process = subprocess.Popen(arguments, cwd=directory,
+                                               stdout=subprocess.DEVNULL, stderr=diagnostics)
+                    try:
+                        status = process.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        return 0
+                    if status != 0:
+                        diagnostics.seek(0)
+                        detail = diagnostics.read().decode("utf-8", errors="replace").strip()
+                        raise RuntimeError(f"Black Box could not start (exit {status}).\n{detail[-2000:]}")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         subprocess.run(["/usr/bin/zenity", "--error", "--title=Nautilus action", "--text=" + html.escape(str(error))])
         return 1
     return 0

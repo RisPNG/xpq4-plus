@@ -4,13 +4,13 @@
     {
       "id": "desktop-xpq4-luna",
       "title": "Windows XP Luna desktop preset",
-      "description": "Apply the XPQ4 Windows XP Luna theme and WinQ4 desktop preferences.",
+      "description": "Apply the XPQ4 Windows XP Luna theme and XPQ4+ desktop preferences.",
       "category": "appearance",
       "scope": "System and your account",
       "risk": "Moderate",
       "current": "",
-      "desired": "Apply the XPQ4 Windows XP Luna theme and WinQ4 desktop preferences.",
-      "details": "Uses the official XPQ4 installer for Q4OS Trinity. Removes the bundled Desktop Access and Konqueror panel buttons when applying Luna. Sets the Q4OS menu icon, Euphoria with Random setup and a 30-minute timer, the screen saver and lock preferences, 1.00 scaling, and the Redmond splash.",
+      "desired": "Apply the XPQ4 Windows XP Luna theme and XPQ4+ desktop preferences.",
+      "details": "Uses the official XPQ4 installer for Q4OS Trinity. Removes its Desktop Access and Konqueror panel buttons when applying Luna. Sets the Q4OS menu icon, the default Euphoria screen saver with Random setup, a 30-minute timer and the lock preferences, 1.00 scaling, and the Redmond splash.",
       "requires_admin": true,
       "dependencies": [],
       "operation": {
@@ -31,6 +31,28 @@
       "dependencies": [],
       "operation": {
         "kind": "xpq4-panel-cleanup"
+      }
+    },
+    {
+      "id": "appearance-video-screensaver",
+      "title": "DVD video screen saver",
+      "description": "Loop the DVD screen saver video from your Videos folder.",
+      "category": "appearance",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Use the DVD video in the native Trinity screen saver.",
+      "details": "Uses Videos/dvdscreensavermaker-1080p-3600-185899.mp4 in your home folder and plays it silently. The existing Trinity idle timer and password settings control when the saver runs and when the screen locks.",
+      "requires_admin": false,
+      "dependencies": ["apps-mpv"],
+      "operation": {
+        "kind": "configuration",
+        "required_paths": ["$HOME/Videos/dvdscreensavermaker-1080p-3600-185899.mp4", "$LIBEXEC/winq4-video-screensaver"],
+        "required_programs": ["/usr/bin/mpv", "/opt/trinity/bin/kwriteconfig"],
+        "refresh_trinity_screensaver": true,
+        "files": [
+          { "path": "$TDE_HOME/share/applnk/System/ScreenSavers/WinQ4Video.desktop", "format": "copy", "payload": "video-screensaver.desktop" },
+          { "path": "$TDE_CONFIG/kdesktoprc", "format": "trinity-ini", "payload": "video-screensaver.ini" }
+        ]
       }
     },
     {
@@ -81,7 +103,7 @@
       "risk": "Low",
       "current": "",
       "desired": "Draw progress bars in the current Trinity style without text inside the bar.",
-      "details": "Uses the current Trinity widget style and hides its progress-bar percentage labels. Restart open Trinity apps to load the change. Reapply after changing the widget style outside WinQ4.",
+      "details": "Uses the current Trinity widget style and hides its progress-bar percentage labels. Restart open Trinity apps to load the change. Reapply after changing the widget style outside XPQ4+.",
       "requires_admin": false,
       "dependencies": [],
       "operation": {
@@ -241,43 +263,142 @@
       }
     },
     {
-      "id": "apps-gnome-screenshot",
-      "title": "GNOME Screenshot",
-      "description": "Install GNOME Screenshot for interactive screen, window, and area capture.",
+      "id": "apps-openmouse-runtime",
+      "title": "OpenMouse Desktop runtime",
+      "description": "Install the system libraries and permission tools needed by OpenMouse Desktop.",
       "category": "applications",
       "scope": "System",
       "risk": "Low",
-      "current": "",
-      "desired": "Install GNOME Screenshot.",
-      "details": "APT installs the gnome-screenshot package.",
+      "desired": "Install OpenMouse Desktop's runtime dependencies.",
+      "details": "Uses the configured Debian repositories for GUI libraries and PolicyKit.",
       "requires_admin": true,
       "dependencies": [],
       "operation": {
         "kind": "apt",
-        "removable": true,
-        "packages": [
-          "gnome-screenshot"
+        "packages": ["libudev1", "libxkbcommon0", "libxkbcommon-x11-0", "libxcb1", "libxcb-xkb1", "libwayland-client0", "libvulkan1", "polkitd", "pkexec"]
+      }
+    },
+    {
+      "id": "apps-openmouse",
+      "title": "OpenMouse Desktop",
+      "description": "Install OpenMouse Desktop and start it when you sign in.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Moderate",
+      "desired": "Install OpenMouse Desktop and enable login autostart.",
+      "details": "Runs the verified release of the official OpenMouse installer in your account. OpenMouse can request device access through its Fix Permissions action when needed.",
+      "requires_admin": false,
+      "dependencies": ["apps-openmouse-runtime", "development-install-tools"],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "openmouse-desktop",
+        "files": [
+          { "path": "$CONFIG/autostart/openmouse.desktop", "format": "ini", "payload": "openmouse-autostart.desktop" }
         ]
       }
     },
     {
-      "id": "apps-screen-recorder",
-      "title": "SimpleScreenRecorder",
-      "description": "Install SimpleScreenRecorder for full-screen and area recording on Trinity X11.",
+      "id": "apps-shotcake",
+      "title": "Install Shotcake",
+      "description": "Install Shotcake for screenshots and screen recording.",
       "category": "applications",
       "scope": "System",
-      "risk": "Low",
-      "current": "",
-      "desired": "Install SimpleScreenRecorder.",
-      "details": "APT installs the simplescreenrecorder package. Choose what to record and start recording in the app.",
+      "risk": "Moderate",
+      "desired": "Install the verified Shotcake release for Debian 13.",
+      "details": "Installs the official Shotcake package for Debian 13 or Q4OS 6 on x86-64.",
       "requires_admin": true,
       "dependencies": [],
       "operation": {
-        "kind": "apt",
-        "removable": true,
-        "packages": [
-          "simplescreenrecorder"
+        "kind": "system",
+        "upstream": "shotcake"
+      }
+    },
+    {
+      "id": "apps-sunshine-package",
+      "title": "Sunshine streaming host",
+      "description": "Install Sunshine, a game and desktop streaming host.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "Install the verified Sunshine release for Debian 13.",
+      "details": "Installs the official Sunshine package. Initial setup, client pairing, and streaming settings are managed in Sunshine.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "upstream": "sunshine"
+      }
+    },
+    {
+      "id": "apps-sunshine-autostart",
+      "title": "Sunshine with autostart",
+      "description": "Start Sunshine when you sign in to Trinity.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Moderate",
+      "desired": "Enable Sunshine login autostart.",
+      "details": "Starts Sunshine inside your graphical login so it can access the display.",
+      "requires_admin": false,
+      "dependencies": ["apps-sunshine-package"],
+      "operation": {
+        "kind": "configuration",
+        "required_programs": ["sunshine"],
+        "files": [
+          { "path": "$CONFIG/autostart/winq4-sunshine.desktop", "format": "copy", "payload": "sunshine-autostart.desktop" }
         ]
+      }
+    },
+    {
+      "id": "apps-moonlight",
+      "title": "Moonlight streaming client",
+      "description": "Install Moonlight and apply the XPQ4+ streaming preferences.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Stream in a window at 720p, 24 FPS, and 4 Mbps, with the display kept awake.",
+      "details": "Installs the official Moonlight AppImage and configures video, audio, host, and input preferences. Captures system shortcuts in windowed and fullscreen streams and quits the host app when the stream ends. Close Moonlight before reapplying the preferences.",
+      "requires_admin": false,
+      "dependencies": ["applications-appimage-support", "development-install-tools"],
+      "operation": {
+        "kind": "upstream",
+        "upstream": "moonlight",
+        "files": [
+          { "path": "$DATA/winq4/icons/moonlight.svg", "format": "binary", "payload": "app-icons/moonlight.svg" },
+          { "path": "$DATA/applications/winq4-moonlight.desktop", "format": "desktop", "payload": "moonlight.desktop" },
+          { "path": "$CONFIG/Moonlight Game Streaming Project/Moonlight.conf", "format": "ini", "payload": "moonlight.ini" }
+        ]
+      }
+    },
+    {
+      "id": "apps-zerotier",
+      "title": "ZeroTier",
+      "description": "Install ZeroTier and start its service automatically.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "Install ZeroTier and enable its service on boot.",
+      "details": "Installs the verified official ZeroTier package for Debian 13. Network membership is managed separately.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "upstream": "zerotier"
+      }
+    },
+    {
+      "id": "apps-porthouse",
+      "title": "Porthouse",
+      "description": "Install Porthouse and start its services and tray automatically.",
+      "category": "applications",
+      "scope": "System",
+      "risk": "Moderate",
+      "desired": "Install Porthouse, enable its services on boot, and start its tray at login.",
+      "details": "Installs the official Porthouse release for Debian 13. Its package provides the login tray entry. Pair and configure devices in Porthouse.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "upstream": "porthouse"
       }
     },
     {
@@ -297,6 +418,25 @@
         "removable": true,
         "packages": [
           "mpv"
+        ]
+      }
+    },
+    {
+      "id": "apps-blackbox",
+      "title": "Black Box terminal",
+      "description": "Install the terminal used by Execute command here in Nautilus.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Black Box terminal.",
+      "details": "Installs Debian’s native Black Box terminal. Nautilus uses it to run interactive Bash in the selected folder and show the command’s exit status.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "blackbox-terminal"
         ]
       }
     },
@@ -634,6 +774,28 @@
       "operation": {
         "kind": "flatpak",
         "application": "it.mijorus.smile"
+      }
+    },
+    {
+      "id": "applications-smile-preferences",
+      "title": "Smile background and paste preferences",
+      "description": "Keep Smile ready in the background, minimize it after picking, and enable automatic paste.",
+      "category": "applications",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Start Smile hidden at login and use automatic paste with the XPQ4+ shortcut.",
+      "details": "Uses Smile’s own preferences. Open the picker with the XPQ4+ Super+period shortcut to paste back into your previous window on Trinity X11.",
+      "requires_admin": false,
+      "dependencies": ["flatpak-it-mijorus-smile"],
+      "operation": {
+        "kind": "trinity-smile",
+        "files": [
+          {
+            "path": "$CONFIG/autostart/it.mijorus.smile.desktop",
+            "format": "copy",
+            "payload": "smile-autostart.desktop"
+          }
+        ]
       }
     },
     {
@@ -1096,6 +1258,29 @@
       }
     },
     {
+      "id": "development-blackbox",
+      "title": "Black Box font and window behavior",
+      "description": "Use Monaspace Krypton NF and a minimal terminal window.",
+      "category": "development",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Use Monaspace Krypton NF 12, remember the window size, and open new tabs in your home folder.",
+      "details": "Hides the header bar and floating controls and enables the header bar drag area.",
+      "requires_admin": false,
+      "dependencies": ["apps-blackbox", "fonts-monaspace-krypton"],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          { "schema": "com.raggesilver.BlackBox", "key": "floating-controls", "value": "false" },
+          { "schema": "com.raggesilver.BlackBox", "key": "font", "value": "'Monaspace Krypton NF 12'" },
+          { "schema": "com.raggesilver.BlackBox", "key": "headerbar-drag-area", "value": "true" },
+          { "schema": "com.raggesilver.BlackBox", "key": "remember-window-size", "value": "true" },
+          { "schema": "com.raggesilver.BlackBox", "key": "show-headerbar", "value": "false" },
+          { "schema": "com.raggesilver.BlackBox", "key": "working-directory-mode", "value": "uint32 1" }
+        ]
+      }
+    },
+    {
       "id": "browsers-firefox",
       "title": "Firefox preferences",
       "description": "Vertical tabs, privacy preferences, DRM and visible scrollbars.",
@@ -1163,7 +1348,7 @@
       "risk": "Moderate",
       "current": "",
       "desired": "Native window decorations, left tabs, auto-hide, dark theme, Google search and a clear Start Page.",
-      "details": "Close Vivaldi first. Sets Google as the default in every search context and adds YouTube as yt. Moves an existing yt shortcut to the first free numbered variant. Clears Dashboard widgets and hides Speed Dial bookmarks on the Start Page while keeping the bookmarks. Preserves other search engines, history, passwords, custom panels and sign-in data. These preferences include disabling phishing protection and allowing pop-ups and insecure content. Ordinary, new-window and private-window launchers use X11 and VivaldiCssMods.",
+      "details": "Close Vivaldi first. Sets Google as the default in every search context and adds YouTube as yt. Moves an existing yt shortcut to the first free numbered variant. Opens bookmarks in new tabs, turns off the prompt for opening multiple bookmarks and removes stock web panels. Clears Dashboard widgets and hides Speed Dial bookmarks on the Start Page while keeping the bookmarks. Preserves other search engines, history, passwords, custom panels and sign-in data. These preferences include disabling phishing protection and allowing pop-ups and insecure content. Ordinary, new-window and private-window launchers use X11 and VivaldiCssMods.",
       "requires_admin": false,
       "dependencies": [
         "browsers-vivaldi-install"
@@ -1190,17 +1375,10 @@
             "payload": "vivaldi/persistent-horizontal-menu.css"
           },
           {
-            "path": "$DATA/winq4/helpers/trinity-shortcut-helper",
-            "format": "binary",
-            "payload": "helpers/trinity-shortcut-helper",
-            "executable": true
-          },
-          {
             "path": "$DATA/applications/vivaldi-stable.desktop",
             "format": "desktop",
             "base_path": "/usr/share/applications/vivaldi-stable.desktop",
             "payload": "vivaldi/launcher.ini",
-            "launch_tab": true,
             "launch_flags": [
               "--ozone-platform=x11",
               "--enable-features=VivaldiCssMods"
@@ -1232,7 +1410,7 @@
       "risk": "Low",
       "current": "",
       "desired": "Set Vivaldi for web pages and HTTP/HTTPS links.",
-      "details": "Selects Vivaldi for web links in the desktop session, repairs older WinQ4 Vivaldi launchers, and sets BROWSER. Sign out and back in for the environment change.",
+      "details": "Selects Vivaldi for web links and the Web Browser entry in the Q4OS Start menu. Repairs older XPQ4+ launchers. Sign out and back in to route terminal links through the desktop without copying browser logs into the terminal.",
       "requires_admin": false,
       "dependencies": [
         "browsers-vivaldi-install"
@@ -1240,12 +1418,6 @@
       "operation": {
         "kind": "configuration",
         "files": [
-          {
-            "path": "$DATA/winq4/helpers/trinity-shortcut-helper",
-            "format": "binary",
-            "payload": "helpers/trinity-shortcut-helper",
-            "executable": true
-          },
           {
             "path": "$DATA/applications/vivaldi-stable.desktop",
             "format": "desktop",
@@ -1268,9 +1440,27 @@
             "payload": "default-applications/browser.conf"
           },
           {
+            "path": "$HOME/.xsessionrc",
+            "format": "block",
+            "payload": "default-applications/browser.sh"
+          },
+          {
             "path": "$TDE_CONFIG/kdeglobals",
             "format": "trinity-ini",
             "payload": "default-applications/trinity-browser.ini"
+          },
+          {
+            "path": "$DATA/applications/winq4-bourbon-run-command.desktop",
+            "format": "copy",
+            "if_path_exists": "/usr/share/applications/q4os-swcentre.desktop",
+            "payload": "default-applications/bourbon-run-command.desktop"
+          },
+          {
+            "path": "$TDE_CONFIG/kickerrc",
+            "format": "trinity-ini",
+            "if_path_exists": "/usr/share/applications/q4os-swcentre.desktop",
+            "payload": "default-applications/bourbon-browser.ini",
+            "bourbon_browser": "vivaldi-stable.desktop"
           }
         ],
         "required_programs": [
@@ -1512,18 +1702,19 @@
     {
       "id": "development-bash",
       "title": "Bash prompt, history and tool environment",
-      "description": "Unlimited deduplicated history, Starship, ble.sh, fetch and tool activation.",
+      "description": "Unlimited deduplicated history, Starship, ble.sh, Fastfetch, and tool activation.",
       "category": "development",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Unlimited deduplicated history, Starship, ble.sh, fetch and tool activation.",
+      "desired": "Unlimited deduplicated history, Starship, ble.sh, Fastfetch, and tool activation.",
       "details": "Appends a managed block and backs up the previous .bashrc. Optional supplied tools activate when installed. Existing shell customisations remain before this block.",
       "requires_admin": false,
       "dependencies": [
         "apps-mc",
         "development-starship",
-        "development-blesh"
+        "development-blesh",
+        "development-fastfetch"
       ],
       "operation": {
         "kind": "configuration",
@@ -1708,17 +1899,37 @@
       }
     },
     {
+      "id": "development-fastfetch",
+      "title": "Install Fastfetch",
+      "description": "Show system information and the distribution logo in the terminal.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "current": "",
+      "desired": "Install Fastfetch from the Debian repositories.",
+      "details": "The XPQ4+ Bash setup runs Fastfetch when an interactive terminal opens. Fetch also uses it for distribution logos.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": [
+          "fastfetch"
+        ]
+      }
+    },
+    {
       "id": "development-fetch",
       "title": "Install fetch",
-      "description": "Install fetch.",
+      "description": "Install Fetch with Fastfetch for distribution logos.",
       "category": "development",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
       "desired": "Install fetch.",
-      "details": "Installs from a verified official upstream artifact into your account. Network access is required. Existing installed software is detected first.",
+      "details": "Installs from a verified official upstream artifact into your account and includes Fastfetch as a prerequisite. An existing Fetch installation is reused.",
       "requires_admin": false,
       "dependencies": [
+        "development-fastfetch",
         "development-install-tools",
         "development-build-tools"
       ],
@@ -1760,7 +1971,14 @@
       "dependencies": [],
       "operation": {
         "kind": "system",
-        "check": "vivaldi"
+        "apt_repository": {
+          "package": "vivaldi-stable",
+          "key": "vivaldi",
+          "source": "vivaldi",
+          "uri": "https://repo.vivaldi.com/stable/deb",
+          "suite": "stable",
+          "components": "main"
+        }
       }
     },
     {
@@ -1777,7 +1995,36 @@
       "dependencies": [],
       "operation": {
         "kind": "system",
-        "check": "vscode"
+        "apt_repository": {
+          "package": "code",
+          "key": "microsoft",
+          "source": "vscode",
+          "uri": "https://packages.microsoft.com/repos/code",
+          "suite": "stable",
+          "components": "main"
+        }
+      }
+    },
+    {
+      "id": "development-sublime-text",
+      "title": "Install Sublime Text",
+      "description": "Install the stable Sublime Text editor.",
+      "category": "development",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Install Sublime Text from Sublime HQ’s signed stable repository.",
+      "details": "APT handles later updates. Sublime Text requires a license for continued use.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "apt_repository": {
+          "package": "sublime-text",
+          "key": "sublimehq",
+          "source": "sublime-text",
+          "uri": "https://download.sublimetext.com",
+          "suite": "apt/stable/"
+        }
       }
     },
     {
@@ -1841,7 +2088,7 @@
       "risk": "Low",
       "current": "",
       "desired": "Install the FUSE library for AppImages.",
-      "details": "Provides the FUSE 2 runtime needed by the qView AppImage.",
+      "details": "Provides the FUSE 2 runtime needed by the qView and Moonlight AppImages.",
       "requires_admin": true,
       "dependencies": [],
       "operation": {
@@ -1868,7 +2115,11 @@
       ],
       "operation": {
         "kind": "upstream",
-        "upstream": "qview"
+        "upstream": "qview",
+        "files": [
+          { "path": "$DATA/winq4/icons/qview.png", "format": "binary", "payload": "app-icons/qview.png" },
+          { "path": "$DATA/applications/qview.desktop", "format": "desktop", "payload": "qview-icon.ini" }
+        ]
       }
     },
     {
@@ -2090,6 +2341,31 @@
       }
     },
     {
+      "id": "desktop-tdepowersave-settings",
+      "title": "Trinity Power Manager settings",
+      "description": "Configure Performance, Powersave, and the battery and button settings.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Moderate",
+      "current": "",
+      "desired": "Use Performance on AC and Powersave on battery with the XPQ4+ power settings.",
+      "details": "Sets the power button to shut down, dims the display to 25% at 10% battery, and shuts down at 5% battery. Suspend runs without locking the screen. Restart TDEPowersave after applying to load the settings into the running session.",
+      "requires_admin": false,
+      "dependencies": [
+        "apps-tdepowersave"
+      ],
+      "operation": {
+        "kind": "configuration",
+        "files": [
+          {
+            "path": "$TDE_CONFIG/tdepowersaverc",
+            "format": "trinity-ini",
+            "payload": "tdepowersave.ini"
+          }
+        ]
+      }
+    },
+    {
       "id": "desktop-battery-panel",
       "title": "Panel clock and status icons",
       "description": "Keep the clock, battery, sound, network, and CopyQ together at the right of the Trinity panel.",
@@ -2110,6 +2386,73 @@
       }
     },
     {
+      "id": "desktop-status-notifier-runtime",
+      "title": "StatusNotifierItem tray menu support",
+      "description": "Install the library that displays tray menus from StatusNotifierItem apps.",
+      "category": "desktop",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Install the D-Bus menu library from the configured repositories.",
+      "details": "The tray bridge uses this library to show the menus supplied by applications.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": ["libdbusmenu-gtk3-4"]
+      }
+    },
+    {
+      "id": "desktop-status-notifier",
+      "title": "StatusNotifierItem support in the system tray",
+      "description": "Show tray icons from Electron and other apps that use StatusNotifierItem.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Run a StatusNotifierItem host in your Trinity session.",
+      "details": "Starts snixembed for this session and when you sign in. App icons appear in the existing Trinity System Tray. Reopen affected apps after applying this option.",
+      "requires_admin": false,
+      "dependencies": ["desktop-status-notifier-runtime"],
+      "operation": {
+        "kind": "trinity-status-notifier",
+        "files": [
+          { "path": "$DATA/winq4/helpers/winq4-status-notifier-host", "format": "binary", "payload": "helpers/winq4-status-notifier-host.bin", "executable": true },
+          { "path": "$CONFIG/autostart/com.rispeng.WinQ4.StatusNotifier.desktop", "format": "copy", "payload": "trinity-status-notifier.desktop" }
+        ]
+      }
+    },
+    {
+      "id": "system-mouse-flat",
+      "title": "Flat mouse acceleration",
+      "description": "Keep pointer movement proportional to mouse movement.",
+      "category": "desktop",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Use the flat libinput acceleration profile for mice.",
+      "details": "Sets a native Xorg default for libinput mice. Restart the X session to apply it to connected devices.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "xorg_input": "mouse"
+      }
+    },
+    {
+      "id": "system-touchpad-two-finger",
+      "title": "Two-finger touchpad scrolling",
+      "description": "Scroll by moving two fingers on a supported touchpad.",
+      "category": "desktop",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Use two-finger scrolling on supported libinput touchpads.",
+      "details": "Sets a native Xorg default for libinput touchpads. Restart the X session to apply it to connected devices.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "system",
+        "xorg_input": "touchpad"
+      }
+    },
+    {
       "id": "desktop-window-drag",
       "title": "Fix window dragging after mouse release",
       "description": "Stop Trinity windows from following the pointer after the mouse button is released.",
@@ -2126,6 +2469,83 @@
       }
     },
     {
+      "id": "desktop-window-placement",
+      "title": "Remember window positions",
+      "description": "Remember each application's last normal window position.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Open ordinary application windows at their last position or center them when there is no visible saved position.",
+      "details": "Tracks normal window positions in your Trinity X11 session. Dialogs, maximized windows, and fullscreen windows use Trinity’s placement.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "trinity-window-placement",
+        "refresh_trinity_window_manager": true,
+        "required_paths": [
+          "/opt/trinity/bin/kreadconfig",
+          "/opt/trinity/bin/kwriteconfig",
+          "/usr/lib/python3/dist-packages/Xlib/display.py"
+        ],
+        "files": [
+          {
+            "path": "$TDE_CONFIG/twinrc",
+            "format": "trinity-ini",
+            "payload": "trinity-window-placement.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/twinrulesrc",
+            "format": "trinity-window-rule",
+            "payload": "software-centre-window-rule.ini",
+            "if_present": true,
+            "remove": true
+          },
+          {
+            "path": "$DATA/winq4/helpers/window-positions.py",
+            "format": "copy",
+            "payload": "helpers/window-positions.py"
+          },
+          {
+            "path": "$CONFIG/autostart/com.rispeng.WinQ4.WindowPositions.desktop",
+            "format": "copy",
+            "payload": "trinity-window-positions.desktop"
+          }
+        ]
+      }
+    },
+    {
+      "id": "desktop-kdesktop-behavior",
+      "title": "Trinity desktop behavior",
+      "description": "Set desktop icon layout, tooltips, and mouse actions.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Show desktop icons and tooltips, keep icons aligned with 8 px spacing, and use the desktop mouse menus.",
+      "details": "Allows programs to draw in the desktop window, leaves icons unlocked, and disables Ctrl+scroll spacing changes and the menu bar at the top of the screen. On empty desktop space, left click has no action, middle click opens the window list, and right click opens the desktop menu.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "configuration",
+        "refresh_trinity_desktop_behavior": true,
+        "required_paths": [
+          "/opt/trinity/bin/kreadconfig",
+          "/opt/trinity/bin/kwriteconfig"
+        ],
+        "files": [
+          {
+            "path": "$TDE_CONFIG/kdesktoprc",
+            "format": "trinity-ini",
+            "payload": "desktop-behavior.ini"
+          },
+          {
+            "path": "$TDE_CONFIG/kdeglobals",
+            "format": "trinity-ini",
+            "payload": "desktop-menu-bar.ini"
+          }
+        ]
+      }
+    },
+    {
       "id": "desktop-icons",
       "title": "Show the three system desktop icons",
       "description": "Show My Computer, My Network Places, and Trash as the Trinity system desktop icons.",
@@ -2139,6 +2559,40 @@
       "dependencies": [],
       "operation": {
         "kind": "trinity-desktop-icons"
+      }
+    },
+    {
+      "id": "apps-sushi",
+      "title": "Install Sushi file previews",
+      "description": "Preview a selected file in Nautilus with Space.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Install GNOME Sushi for Nautilus previews.",
+      "details": "Uses Nautilus’s built-in preview command and Debian’s GNOME Sushi package.",
+      "requires_admin": true,
+      "dependencies": ["apps-nautilus"],
+      "operation": {
+        "kind": "apt",
+        "packages": ["gnome-sushi"],
+        "removable": true
+      }
+    },
+    {
+      "id": "apps-file-roller",
+      "title": "Install File Roller",
+      "description": "Open, extract, and create archives with File Roller.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Install File Roller from Debian.",
+      "details": "Installs Debian’s archive manager.",
+      "requires_admin": true,
+      "dependencies": [],
+      "operation": {
+        "kind": "apt",
+        "packages": ["file-roller"],
+        "removable": true
       }
     },
     {
@@ -2169,13 +2623,13 @@
     {
       "id": "files-nautilus-explorer",
       "title": "Nautilus as the default file manager",
-      "description": "Open folders and Trinity’s computer, documents, and network locations as Nautilus tabs.",
+      "description": "Open and reveal locations in the most recently focused Nautilus window.",
       "category": "files",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
       "desired": "Open each request in a new tab of Nautilus’s most recently active window, or open a window if needed.",
-      "details": "Sets XDG and Trinity folder associations and installs the Nautilus tab action. A rule for normal Nautilus windows lets file-open and reveal requests bring them in front of other apps. Restart Nautilus after applying if it was already open.",
+      "details": "Sets XDG and Trinity folder associations and routes standard desktop file-open and reveal requests to Nautilus tabs. Reveal requests select the requested items. Restart Nautilus after applying if it was already open.",
       "requires_admin": false,
       "dependencies": [
         "apps-nautilus"
@@ -2198,10 +2652,16 @@
             "payload": "nautilus-tabs.py"
           },
           {
+            "path": "$DATA/winq4/helpers/winq4-nautilus-dbus.so",
+            "format": "binary",
+            "payload": "helpers/winq4-nautilus-dbus.so"
+          },
+          {
             "path": "$DATA/applications/org.gnome.Nautilus.desktop",
             "format": "desktop",
             "base_path": "/usr/share/applications/org.gnome.Nautilus.desktop",
-            "payload": "nautilus-launcher.ini"
+            "payload": "nautilus-launcher.ini",
+            "unquote_simple_exec": true
           },
           {
             "path": "$CONFIG/mimeapps.list",
@@ -2224,13 +2684,13 @@
     {
       "id": "files-nautilus-appearance",
       "title": "Nautilus folder appearance",
-      "description": "Use a compact icon grid, path breadcrumbs, and familiar places in Nautilus.",
+      "description": "Use a classic folder layout with a menu bar, folder tasks, and familiar places.",
       "category": "files",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Show compact icons, clickable path segments, and common folders alongside the file view.",
-      "details": "Uses Nautilus’s native path bar, sidebar, and context menus. Press Ctrl+L to type a location. The context menu can create links, and List View can expand folders in place.",
+      "desired": "Show a menu bar, an Up button, a tab strip, and folder tasks alongside the file view.",
+      "details": "Uses Nautilus's own file views, path bar, places, and context menus. Press Ctrl+L to type a location. List View can expand folders in place. Restart Nautilus after applying.",
       "requires_admin": false,
       "dependencies": [
         "apps-nautilus",
@@ -2240,6 +2700,11 @@
       "operation": {
         "kind": "settings",
         "settings": [
+          {
+            "schema": "com.rispeng.WinQ4",
+            "key": "nautilus-classic-layout",
+            "value": "true"
+          },
           {
             "schema": "org.gnome.nautilus.preferences",
             "key": "always-use-location-entry",
@@ -2274,6 +2739,78 @@
       }
     },
     {
+      "id": "files-nautilus-thumbnailers",
+      "title": "Nautilus image and video thumbnailers",
+      "description": "Install Debian's native thumbnailers for images and videos.",
+      "category": "files",
+      "scope": "System",
+      "risk": "Low",
+      "desired": "Generate thumbnails for common images, WebP, MP4, and WebM.",
+      "details": "Installs the GDK Pixbuf image thumbnailer, its WebP loader, and FFmpegthumbnailer. Restart Nautilus after installing.",
+      "requires_admin": true,
+      "dependencies": ["apps-nautilus"],
+      "operation": {
+        "kind": "apt",
+        "packages": ["libgdk-pixbuf2.0-bin", "webp-pixbuf-loader", "ffmpegthumbnailer"]
+      }
+    },
+    {
+      "id": "files-nautilus",
+      "title": "Permanent delete and media thumbnails",
+      "description": "Offer permanent deletion and show image and video thumbnails in Nautilus.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Show Delete Permanently and allow media thumbnails in local and remote folders.",
+      "details": "Enables Nautilus's Always thumbnail policy and raises its image limit to 100 MB. Nautilus can thumbnail supported video formats beyond that image limit.",
+      "requires_admin": false,
+      "dependencies": ["files-nautilus-thumbnailers"],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          { "schema": "org.gnome.nautilus.preferences", "key": "show-delete-permanently", "value": "true" },
+          { "schema": "org.gnome.nautilus.preferences", "key": "show-image-thumbnails", "value": "'always'" },
+          { "schema": "org.gnome.nautilus.preferences", "key": "thumbnail-limit", "value": "100" }
+        ]
+      }
+    },
+    {
+      "id": "files-hidden",
+      "title": "Show hidden files in GTK 3 file choosers",
+      "description": "Include hidden files and folders in GTK 3 file selection dialogs.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Show hidden files by default in GTK 3 file choosers.",
+      "details": "Sets the native GTK 3 chooser preference. Open a new file chooser to see the change.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          { "schema": "org.gtk.Settings.FileChooser", "key": "show-hidden", "value": "true" }
+        ]
+      }
+    },
+    {
+      "id": "files-hidden-gtk4",
+      "title": "Show hidden files in GTK 4 file choosers",
+      "description": "Include hidden files and folders in GTK 4 file selection dialogs.",
+      "category": "files",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Show hidden files by default in GTK 4 file choosers.",
+      "details": "Sets the native GTK 4 chooser preference. Open a new file chooser to see the change.",
+      "requires_admin": false,
+      "dependencies": [],
+      "operation": {
+        "kind": "settings",
+        "settings": [
+          { "schema": "org.gtk.gtk4.Settings.FileChooser", "key": "show-hidden", "value": "true" }
+        ]
+      }
+    },
+    {
       "id": "files-nautilus-places",
       "title": "Nautilus sidebar places",
       "description": "Add Computer and common personal folders to the GTK bookmarks sidebar.",
@@ -2300,13 +2837,13 @@
     {
       "id": "files-nautilus-theme",
       "title": "Nautilus Trinity theme integration",
-      "description": "Use Trinity's window decorations, colors, and icons in Nautilus.",
+      "description": "Use Trinity window decorations and colors with Nautilus’s native GTK icons.",
       "category": "files",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Follow the active Trinity frame, palette, and icon theme in Nautilus.",
-      "details": "Applies to Nautilus in a Trinity X11 session. File views, buttons, menus, and dialogs use the selected colors with native GTK controls. Restart Nautilus after applying.",
+      "desired": "Follow the active Trinity frame and palette with a consistent GTK icon theme.",
+      "details": "Trinity draws the window frame in X11. Nautilus follows the active Trinity palette and uses the native GTK icon theme throughout. Restart Nautilus after applying.",
       "requires_admin": false,
       "dependencies": [
         "apps-nautilus"
@@ -2316,7 +2853,8 @@
         "files": [
           {
             "path": "$DATA/nautilus-python/extensions/winq4-appearance.py",
-            "format": "binary",
+            "format": "copy",
+            "replace_symlinks": true,
             "payload": "nautilus-appearance.py"
           }
         ]
@@ -2325,22 +2863,24 @@
     {
       "id": "files-nautilus-actions",
       "title": "Actions for Nautilus",
-      "description": "Install the Nautilus extension for WinQ4’s file and folder context actions.",
+      "description": "Add folder actions and run commands from the Nautilus location bar.",
       "category": "files",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
       "desired": "Install and configure the Actions for Nautilus extension.",
-      "details": "Installs a verified upstream release and adds the WinQ4 action definitions to your account.",
+      "details": "Execute command here opens Black Box with interactive Bash in the selected folder. To run a command in the current local folder, press Ctrl+L and enter $ followed by a space and your command. You can also append this to the current path. Restart Nautilus to load the actions.",
       "requires_admin": false,
       "dependencies": [
         "apps-nautilus",
+        "apps-blackbox",
         "development-install-tools"
       ],
       "operation": {
         "kind": "upstream",
         "upstream": "nautilus-actions",
         "preserve_arrays": true,
+        "required_programs": ["/usr/bin/blackbox-terminal"],
         "files": [
           {
             "path": "$DATA/winq4/helpers/winq4-nautilus-action",
@@ -2349,31 +2889,33 @@
             "executable": true
           },
           {
+            "path": "$DATA/nautilus-python/extensions/winq4-command.py",
+            "format": "copy",
+            "payload": "nautilus-command.py"
+          },
+          {
             "path": "$HOME/.local/share/actions-for-nautilus/config.json",
             "format": "json",
-            "payload": "nautilus-actions.json"
+            "payload": "nautilus-actions.json",
+            "retired_array_ids": { "actions": ["winq4-open-terminal"] }
           }
         ]
       }
     },
     {
-      "id": "desktop-shortcut-screenshot",
-      "title": "Print Screen shortcut",
-      "description": "Choose a screenshot or screen recording with Print Screen.",
+      "id": "desktop-shortcut-shotcake",
+      "title": "Shotcake on Print Screen",
+      "description": "Open Shotcake’s capture selector with Print Screen.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
-      "current": "",
-      "desired": "Open the screen capture chooser with Print Screen.",
-      "details": "In Trinity, choose GNOME Screenshot for still images or SimpleScreenRecorder for video. The combined screenshot and recording overlay is part of a GNOME Shell session.",
+      "desired": "Open Shotcake with Print Screen.",
+      "details": "Assigns Print Screen in Trinity Input Actions, replacing Trinity’s preset capture binding for that key. If you upgraded from Shotcake 0.1.0, sign out and back in to unload its previous shortcut handler.",
       "requires_admin": false,
-      "dependencies": [
-        "apps-gnome-screenshot",
-        "apps-screen-recorder"
-      ],
+      "dependencies": ["apps-shotcake"],
       "operation": {
         "kind": "trinity-shortcut",
-        "action": "screenshot"
+        "action": "shotcake"
       }
     },
     {
@@ -2402,11 +2944,44 @@
       "risk": "Low",
       "current": "",
       "desired": "Tap Left Super for the menu and hold it for keyboard shortcuts.",
-      "details": "Uses xcape in your Trinity X11 session and starts it at sign-in. Other menu shortcuts stay available.",
+      "details": "Starts a Trinity X11 helper at sign-in. An app that grabs the keyboard receives Super without opening the Trinity menu.",
       "requires_admin": false,
       "dependencies": [],
       "operation": {
         "kind": "trinity-super-menu"
+      }
+    },
+    {
+      "id": "desktop-shortcut-show-desktop",
+      "title": "Show desktop on the current monitor",
+      "description": "Use Super+D to show the desktop on the monitor under the pointer.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "desired": "Toggle the desktop on the monitor under the pointer with Super+D.",
+      "details": "Minimizes the current workspace’s visible application windows on that monitor. Press Super+D again there to restore the windows minimized by the shortcut.",
+      "requires_admin": false,
+      "dependencies": ["desktop-super-menu"],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "show-desktop"
+      }
+    },
+    {
+      "id": "desktop-shortcut-lock",
+      "title": "Lock screen shortcut",
+      "description": "Lock the Trinity session with Super+L.",
+      "category": "desktop",
+      "scope": "Your account",
+      "risk": "Low",
+      "current": "",
+      "desired": "Lock the screen with Super+L.",
+      "details": "Registers Super+L in Trinity Input Actions and uses Trinity’s native screen lock.",
+      "requires_admin": false,
+      "dependencies": ["desktop-super-menu"],
+      "operation": {
+        "kind": "trinity-shortcut",
+        "action": "lock"
       }
     },
     {
@@ -2432,16 +3007,16 @@
     {
       "id": "desktop-shortcut-smile",
       "title": "Smile shortcut",
-      "description": "Open Smile with Super+period.",
+      "description": "Open Smile with Super+period and paste the selected emoji.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
       "desired": "Open Smile with Super+period.",
-      "details": "Registers the shortcut with Trinity Input Actions.",
+      "details": "Registers the shortcut with Trinity Input Actions. On X11 the shortcut pastes into the window you opened Smile from once that window regains focus.",
       "requires_admin": false,
       "dependencies": [
-        "flatpak-it-mijorus-smile",
+        "applications-smile-preferences",
         "desktop-super-menu"
       ],
       "operation": {
@@ -2510,13 +3085,13 @@
     {
       "id": "desktop-shortcut-monitor",
       "title": "DDC/CI monitor shortcuts",
-      "description": "Black out and restore supported monitors with Super+minus and Super+plus.",
+      "description": "Black out and restore supported monitors with Super+minus and Super+equals.",
       "category": "desktop",
       "scope": "Your account",
       "risk": "Low",
       "current": "",
-      "desired": "Black out and restore supported monitors with Super+minus and Super+plus.",
-      "details": "Super+minus zeros brightness, contrast, and RGB gains where supported. Super+plus restores their reported maximum with contrast at 75%.",
+      "desired": "Black out and restore supported monitors with Super+minus and Super+equals.",
+      "details": "Super+minus zeros brightness, contrast, and RGB gains where supported. Super+equals sets brightness and RGB gains to their reported maximum and contrast to 75%.",
       "requires_admin": false,
       "dependencies": [
         "system-monitor-controls",

@@ -335,6 +335,137 @@ int main (string[] arguments) {
         }
     });
 
+    Test.add_func ("/options/kdesktop-behavior-applies-general-settings-and-preserves-other-tabs", () => {
+        if (!FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) ||
+            !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE)) {
+            Test.skip ("Trinity configuration tools are not installed.");
+            return;
+        }
+        var home = workspace + "/desktop-behavior-tde";
+        var config = home + "/share/config";
+        var previous = Environment.get_variable ("TDEHOME");
+        try {
+            DirUtils.create_with_parents (config, 0700);
+            Environment.set_variable ("TDEHOME", home, true);
+            FileUtils.set_contents (config + "/kdesktoprc", """
+                [Desktop Icons]
+                IconSpacing=16
+                LockIcons=true
+                SpacingCtrlScroll=true
+                ShowHidden=true
+                Preview=audio
+                [FMSettings]
+                ShowFileTips=false
+                [General]
+                AutoLineUpIcons=false
+                Enabled=false
+                SetVRoot=false
+                [Menubar]
+                ShowMenubar=true
+                [Mouse Buttons]
+                Left=AppMenu
+                Middle=BookmarksMenu
+                Right=CustomMenu1
+                [Media]
+                enabled=true
+                [ScreenSaver]
+                Timeout=600
+                """);
+            FileUtils.set_contents (config + "/kdeglobals", "[KDE]\nmacStyle=true\nSingleClick=false\n");
+            var option = catalogue_option ("desktop-kdesktop-behavior");
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+
+            var settings = new KeyFile ();
+            settings.load_from_file (config + "/kdesktoprc", KeyFileFlags.NONE);
+            assert_cmpint (settings.get_integer ("Desktop Icons", "IconSpacing"), CompareOperator.EQ, 8);
+            assert (!settings.get_boolean ("Desktop Icons", "LockIcons"));
+            assert (!settings.get_boolean ("Desktop Icons", "SpacingCtrlScroll"));
+            assert (settings.get_boolean ("FMSettings", "ShowFileTips"));
+            assert (settings.get_boolean ("General", "AutoLineUpIcons"));
+            assert (settings.get_boolean ("General", "Enabled"));
+            assert (settings.get_boolean ("General", "SetVRoot"));
+            assert (!settings.get_boolean ("Menubar", "ShowMenubar"));
+            assert_cmpstr (settings.get_string ("Mouse Buttons", "Left"), CompareOperator.EQ, "");
+            assert_cmpstr (settings.get_string ("Mouse Buttons", "Middle"), CompareOperator.EQ, "WindowListMenu");
+            assert_cmpstr (settings.get_string ("Mouse Buttons", "Right"), CompareOperator.EQ, "DesktopMenu");
+            assert (settings.get_boolean ("Desktop Icons", "ShowHidden"));
+            assert_cmpstr (settings.get_string ("Desktop Icons", "Preview"), CompareOperator.EQ, "audio");
+            assert (settings.get_boolean ("Media", "enabled"));
+            assert_cmpint (settings.get_integer ("ScreenSaver", "Timeout"), CompareOperator.EQ, 600);
+            settings.load_from_file (config + "/kdeglobals", KeyFileFlags.NONE);
+            assert (!settings.get_boolean ("KDE", "macStyle"));
+            assert (!settings.get_boolean ("KDE", "SingleClick"));
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            if (previous == null)
+                Environment.unset_variable ("TDEHOME");
+            else
+                Environment.set_variable ("TDEHOME", previous, true);
+        }
+    });
+
+    Test.add_func ("/options/tdepowersave-clears-inherited-hibernate-and-preserves-custom-settings", () => {
+        if (!FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) ||
+            !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE)) {
+            Test.skip ("Trinity configuration tools are not installed.");
+            return;
+        }
+        var directory = workspace + "/trinity/share/config";
+        var path = directory + "/tdepowersaverc";
+        var original_dirs = Environment.get_variable ("TDEDIRS");
+        try {
+            DirUtils.create_with_parents (directory, 0700);
+            var defaults = workspace + "/tdepowersave-defaults";
+            DirUtils.create_with_parents (defaults + "/share/config", 0700);
+            FileUtils.set_contents (defaults + "/share/config/tdepowersaverc",
+                "[General]\nActionOnS2DiskButton=SUSPEND2DISK\nautoDimmBlacklist=default-player\n");
+            Environment.set_variable ("TDEDIRS", defaults + ":" + (original_dirs ?? "/opt/trinity"), true);
+            var settings = new KeyFile ();
+            var payload = resources_lookup_data ("/com/rispeng/WinQ4/payloads/tdepowersave.ini", ResourceLookupFlags.NONE);
+            settings.load_from_data ((string) payload.get_data (), payload.get_size (), KeyFileFlags.NONE);
+            settings.remove_key ("General", "ActionOnS2DiskButton");
+            settings.set_string ("General", "autoInactiveBlacklist", "video-player");
+            settings.set_boolean ("Presentation", "autoDimm", true);
+            FileUtils.set_contents (path, settings.to_data ().replace ("[General]\n", "[General]\nautoDimmBlacklist[$d]\n"));
+
+            var option = catalogue_option ("desktop-tdepowersave-settings");
+            assert ("apps-tdepowersave" in option.dependencies);
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+
+            string updated;
+            FileUtils.get_contents (path, out updated);
+            assert (updated.contains ("autoDimmBlacklist[$d]\n"));
+            updated = updated.replace ("autoDimmBlacklist[$d]\n", "");
+            settings.load_from_data (updated, updated.length, KeyFileFlags.NONE);
+            assert_cmpstr (settings.get_string ("General", "ActionOnS2DiskButton"), CompareOperator.EQ, "");
+            assert_cmpstr (settings.get_string ("General", "autoInactiveBlacklist"), CompareOperator.EQ, "video-player");
+            assert (settings.get_boolean ("Presentation", "autoDimm"));
+            var governor = new Subprocess.newv ({ "/opt/trinity/bin/kreadconfig", "--file", "tdepowersaverc",
+                "--group", "Powersave", "--key", "cpuFreqPolicy" }, SubprocessFlags.STDOUT_PIPE);
+            string policy;
+            governor.communicate_utf8 (null, null, out policy, null);
+            assert (governor.get_successful ());
+            assert_cmpstr (policy.chomp (), CompareOperator.EQ, "DYNAMIC");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            FileUtils.remove (path);
+            if (original_dirs == null)
+                Environment.unset_variable ("TDEDIRS");
+            else
+                Environment.set_variable ("TDEDIRS", original_dirs, true);
+        }
+    });
+
     Test.add_func ("/options/super-menu-requires-trinity-session", () => {
         try {
             var option = catalogue_option ("desktop-super-menu");
@@ -362,21 +493,14 @@ int main (string[] arguments) {
                     continue;
                 has_shortcuts = true;
                 bool includes_menu = false;
-                bool includes_screenshot = false;
-                bool includes_recorder = false;
-                foreach (var dependency in definition.get_array_member ("dependencies").get_elements ()) {
+                var dependencies = definition.get_array_member ("dependencies");
+                foreach (var dependency in dependencies.get_elements ()) {
                     if (dependency.get_string () == "desktop-super-menu")
                         includes_menu = true;
-                    if (dependency.get_string () == "apps-gnome-screenshot")
-                        includes_screenshot = true;
-                    if (dependency.get_string () == "apps-screen-recorder")
-                        includes_recorder = true;
                 }
                 Test.message (definition.get_string_member ("id"));
                 var action = operation.get_string_member ("action");
-                assert (includes_menu == (action != "screenshot" && action != "process-manager"));
-                if (action == "screenshot")
-                    assert (includes_screenshot && includes_recorder);
+                assert (includes_menu == (action != "process-manager" && action != "shotcake"));
             }
             assert (has_shortcuts);
         } catch (Error error) {
@@ -439,6 +563,40 @@ int main (string[] arguments) {
         } catch (Error error) {
             Test.message (error.message);
             Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/existing-fetch-requires-fastfetch", () => {
+        var original_path = Environment.get_variable ("PATH");
+        var bin = workspace + "/fetch-path";
+        var existing_fetch = bin + "/fetch";
+        var fastfetch = bin + "/fastfetch";
+        try {
+            DirUtils.create_with_parents (bin, 0700);
+            FileUtils.set_contents (existing_fetch, "#!/bin/sh\nexit 0\n");
+            assert (Posix.chmod (existing_fetch, 0755) == 0);
+            Environment.set_variable ("PATH", bin, true);
+
+            var option = catalogue_option ("development-fetch");
+            assert ("development-fastfetch" in option.dependencies);
+            inspect_option (option);
+            assert (option.state == OptionState.PARTIAL && option.can_apply && option.blocked_by_dependencies);
+
+            FileUtils.set_contents (fastfetch, "#!/bin/sh\nexit 0\n");
+            assert (Posix.chmod (fastfetch, 0755) == 0);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            if (original_path == null)
+                Environment.unset_variable ("PATH");
+            else
+                Environment.set_variable ("PATH", original_path, true);
+            FileUtils.remove (fastfetch);
+            FileUtils.remove (existing_fetch);
+            DirUtils.remove (bin);
         }
     });
 
@@ -507,10 +665,10 @@ int main (string[] arguments) {
             DirUtils.create_with_parents (launchers, 0700);
             foreach (var desktop in new string[] { "qview.desktop", "vivaldi-stable.desktop" })
                 FileUtils.set_contents (launchers + "/" + desktop, "[Desktop Entry]\nType=Application\nName=Default fixture\nExec=/bin/true %U\n");
-            var browser_executable = workspace + "/browser fixture";
+            var browser_executable = workspace + "/browser-fixture";
             FileUtils.set_contents (browser_executable, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n");
             File.new_for_path (browser_executable).set_attribute_uint32 (FileAttribute.UNIX_MODE, 0700, FileQueryInfoFlags.NONE);
-            var browser_arguments = "\"" + browser_executable + "\" --profile-directory=Personal -- %U";
+            var browser_arguments = browser_executable + " --profile-directory=Personal -- %U";
             var old_browser_launcher = "\"" + Config.LIBEXEC_DIR + "/trinity-shortcut-helper\" browser-tab " + browser_arguments;
             var browser_desktop = launchers + "/vivaldi-stable.desktop";
             var browser_metadata = "[Desktop Entry]\nType=Application\nName=Vivaldi\nName[fr]=Navigateur Vivaldi\n";
@@ -547,6 +705,7 @@ int main (string[] arguments) {
             var xdg_settings = Environment.find_program_in_path ("xdg-settings");
             var probe_environment = new SubprocessLauncher (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
             probe_environment.setenv ("XDG_CURRENT_DESKTOP", "Trinity", true);
+            probe_environment.setenv ("DISPLAY", ":99", true);
             probe_environment.setenv ("XDG_CONFIG_DIRS", workspace + "/system-config", true);
             probe_environment.setenv ("XDG_DATA_DIRS", workspace + "/system-high", true);
             probe_environment.unsetenv ("BROWSER");
@@ -557,6 +716,9 @@ int main (string[] arguments) {
                 "[Default Applications]\ntext/html=personal-browser.desktop;\ntext/plain=personal-editor.desktop;\n");
             var trinity_config = workspace + "/trinity/share/config";
             DirUtils.create_with_parents (trinity_config, 0700);
+            var panel_path = trinity_config + "/kickerrc";
+            FileUtils.set_contents (panel_path, "[General]\nBourbonShowSysViewApps=true\n" +
+                "BourbonSysViewCustomItems=personal-browser.desktop,vivaldi-stable.desktop\n");
             var native_path = trinity_config + "/profilerc";
             FileUtils.set_contents (native_path, """
                 [audio/mpeg - 1]
@@ -577,6 +739,7 @@ int main (string[] arguments) {
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
             bool native_browser = FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) &&
                 FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE);
+            bool native_bourbon = native_browser && FileUtils.test ("/usr/share/applications/q4os-swcentre.desktop", FileTest.EXISTS);
             foreach (var id in new string[] { "applications-default-audio", "applications-default-image", "applications-default-video", "applications-default-pdf", "browsers-default" }) {
                 foreach (var node in parser.get_root ().get_object ().get_array_member ("options").get_elements ()) {
                     var definition = node.get_object ();
@@ -587,11 +750,9 @@ int main (string[] arguments) {
                         operation.remove_member ("required_programs");
                         if (!native_browser) {
                             var files = operation.get_array_member ("files");
-                            for (uint index = 0; index < files.get_length (); index++) {
-                                if (files.get_object_element (index).get_string_member ("format") == "trinity-ini") {
-                                    files.remove_element (index);
-                                    break;
-                                }
+                            for (uint index = files.get_length (); index > 0; index--) {
+                                if (files.get_object_element (index - 1).get_string_member ("format") == "trinity-ini")
+                                    files.remove_element (index - 1);
                             }
                         }
                     }
@@ -604,11 +765,29 @@ int main (string[] arguments) {
                     apply_option (option);
                     assert (option.state == OptionState.MATCHING);
                     if (id == "browsers-default") {
-                        FileUtils.set_contents (browser_desktop, browser_metadata + "Exec=/usr/bin/python3 " + old_browser_launcher + "\n");
+                        if (native_bourbon) {
+                            var panel = new KeyFile ();
+                            panel.load_from_file (panel_path, KeyFileFlags.NONE);
+                            assert (!panel.get_boolean ("General", "BourbonShowSysViewApps"));
+                            assert_cmpstr (panel.get_string ("General", "BourbonSysViewCustomItems"), CompareOperator.EQ,
+                                "personal-browser.desktop,q4os-swcentre.desktop,vivaldi-stable.desktop," +
+                                "q4os-controlpanel.desktop,tde-Kfind.desktop,winq4-bourbon-run-command.desktop");
+                            panel.set_string ("General", "BourbonSysViewCustomItems", "personal-browser.desktop");
+                            FileUtils.set_contents (panel_path, panel.to_data ());
+                        }
+                        var account_helper = workspace + "/data/winq4/helpers/trinity-shortcut-helper";
+                        FileUtils.set_contents (browser_desktop, browser_metadata + "Exec=/usr/bin/python3 \"" + account_helper +
+                            "\" browser-tab " + browser_arguments + "\n");
                         inspect_option (option);
                         assert (option.state == OptionState.PARTIAL);
                         apply_option (option);
                         assert (option.state == OptionState.MATCHING);
+                        if (native_bourbon) {
+                            var panel = new KeyFile ();
+                            panel.load_from_file (panel_path, KeyFileFlags.NONE);
+                            assert_cmpstr (panel.get_string ("General", "BourbonSysViewCustomItems"), CompareOperator.EQ,
+                                "vivaldi-stable.desktop,personal-browser.desktop");
+                        }
                     }
                 }
             }
@@ -625,16 +804,30 @@ int main (string[] arguments) {
             var launcher = new KeyFile ();
             launcher.load_from_file (browser_desktop, KeyFileFlags.KEEP_TRANSLATIONS);
             assert_cmpstr (launcher.get_string ("Desktop Entry", "Name[fr]"), CompareOperator.EQ, "Navigateur Vivaldi");
-            var account_helper = workspace + "/data/winq4/helpers/trinity-shortcut-helper";
-            assert (FileUtils.test (account_helper, FileTest.IS_EXECUTABLE));
             var command = launcher.get_string ("Desktop Entry", "Exec");
-            assert_cmpstr (command, CompareOperator.EQ, "/usr/bin/python3 \"" + account_helper + "\" browser-tab " + browser_arguments);
-            var launch = new Subprocess.newv ({ "/usr/bin/python3", account_helper, "browser-tab",
-                browser_executable, "--profile-directory=Personal", "--" }, SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_PIPE);
-            string launched;
-            launch.communicate_utf8 (null, null, out launched, null);
-            assert (launch.get_successful ());
-            assert_cmpstr (launched, CompareOperator.EQ, "--profile-directory=Personal\nabout:blank\n");
+            assert_cmpstr (command, CompareOperator.EQ, browser_arguments.replace (" -- %U", " %U"));
+            var browser_helper = Config.LIBEXEC_DIR + "/trinity-shortcut-helper";
+            string browser_environment;
+            FileUtils.get_contents (workspace + "/config/environment.d/90-winq4-browser.conf", out browser_environment);
+            assert_cmpstr (browser_environment.strip (), CompareOperator.EQ, "BROWSER=" + browser_helper);
+            foreach (var previous in new string[] { "", "/usr/bin/vivaldi-stable", "personal-browser" }) {
+                probe_environment.setenv ("BROWSER", previous, true);
+                var session = probe_environment.spawnv ({ "/bin/sh", "-c", ". \"$HOME/.xsessionrc\"; printenv BROWSER" });
+                string browser;
+                session.communicate_utf8 (null, null, out browser, null);
+                assert (session.get_successful ());
+                assert_cmpstr (browser.strip (), CompareOperator.EQ, previous == "personal-browser" ? previous : browser_helper);
+            }
+            probe_environment.unsetenv ("BROWSER");
+            var xdg_open = Environment.find_program_in_path ("xdg-open");
+            if (xdg_open != null) {
+                var url = "https://example.test/login?a=one&b=two";
+                var launch = probe_environment.spawnv ({ xdg_open, url });
+                string launched;
+                launch.communicate_utf8 (null, null, out launched, null);
+                assert (launch.get_successful ());
+                assert_cmpstr (launched, CompareOperator.EQ, "--profile-directory=Personal\n" + url + "\n");
+            }
             var trinity_associations = new KeyFile ();
             trinity_associations.load_from_file (browser_overrides, KeyFileFlags.NONE);
             assert_cmpstr (trinity_associations.get_string ("Default Applications", "text/html"), CompareOperator.EQ, "vivaldi-stable.desktop;");
@@ -698,6 +891,8 @@ int main (string[] arguments) {
             foreach (var desktop in new string[] { "mpv.desktop", "qview.desktop", "vivaldi-stable.desktop" })
                 FileUtils.remove (launchers + "/" + desktop);
             FileUtils.remove (launchers + "/personal-browser.desktop");
+            FileUtils.remove (launchers + "/winq4-bourbon-run-command.desktop");
+            FileUtils.remove (panel_path);
             FileUtils.remove (browser_overrides);
             FileUtils.remove (system_launchers + "/mpv.desktop");
             FileUtils.remove (system_launchers + "/old-audio.desktop");
@@ -707,6 +902,101 @@ int main (string[] arguments) {
             Test.fail ();
         }
         ContentType.set_mime_dirs (null);
+    });
+
+    Test.add_func ("/options/appimage-launchers-use-upstream-icons", () => {
+        try {
+            var appimages = workspace + "/AppImages";
+            var launchers = workspace + "/data/applications";
+            DirUtils.create_with_parents (appimages, 0700);
+            DirUtils.create_with_parents (launchers, 0700);
+            foreach (var name in new string[] { "moonlight", "qview" }) {
+                bool moonlight = name == "moonlight";
+                var executable = appimages + "/" + name + ".appimage";
+                var desktop = launchers + (moonlight ? "/winq4-moonlight.desktop" : "/qview.desktop");
+                var icon = name + (moonlight ? ".svg" : ".png");
+                var icon_path = workspace + "/data/winq4/icons/" + icon;
+                FileUtils.symlink ("/bin/true", executable);
+                FileUtils.set_contents (desktop, "[Desktop Entry]\nType=Application\nName=" + (moonlight ? "Moonlight" : "qView") +
+                    "\nExec=\"" + executable + "\"" + (moonlight ? "" : " %F\nMimeType=image/png;") +
+                    "\nIcon=" + (moonlight ? "applications-games" : "image-x-generic") + "\nX-Personal=true\n");
+                var option = catalogue_option (moonlight ? "apps-moonlight" : "applications-qview");
+                inspect_option (option);
+                assert (option.state == OptionState.PARTIAL);
+                apply_option (option);
+                assert (option.state == OptionState.MATCHING);
+                assert (FileUtils.read_link (executable) == "/bin/true");
+                var launcher = new DesktopAppInfo.from_filename (desktop);
+                assert (launcher != null && launcher.get_icon () is FileIcon);
+                assert (((FileIcon) launcher.get_icon ()).get_file ().get_path () == icon_path);
+                var installed = File.new_for_path (icon_path).load_bytes (null);
+                var upstream = resources_lookup_data ("/com/rispeng/WinQ4/payloads/app-icons/" + icon, ResourceLookupFlags.NONE);
+                assert (installed.compare (upstream) == 0);
+                assert (launcher.get_boolean ("X-Personal"));
+
+                FileUtils.unlink (desktop);
+                apply_option (option);
+                assert (option.state == OptionState.MATCHING);
+                launcher = new DesktopAppInfo.from_filename (desktop);
+                assert (launcher != null && launcher.get_string ("Icon") == icon_path);
+                if (!moonlight)
+                    assert ("image/png" in launcher.get_supported_types ());
+                FileUtils.unlink (desktop);
+                FileUtils.unlink (executable);
+            }
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/moonlight-streaming-preferences", () => {
+        try {
+            var directory = workspace + "/config/Moonlight Game Streaming Project";
+            var settings_file = directory + "/Moonlight.conf";
+            var executable = workspace + "/AppImages/moonlight.appimage";
+            FileUtils.unlink (settings_file);
+            DirUtils.create_with_parents (Path.get_dirname (executable), 0700);
+            FileUtils.symlink ("/bin/true", executable);
+
+            var option = catalogue_option ("apps-moonlight");
+            inspect_option (option);
+            assert (option.state == OptionState.PARTIAL);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            var settings = new KeyFile ();
+            settings.load_from_file (settings_file, KeyFileFlags.NONE);
+            assert_cmpint (settings.get_integer ("General", "width"), CompareOperator.EQ, 1280);
+            assert_cmpint (settings.get_integer ("General", "height"), CompareOperator.EQ, 720);
+            assert_cmpint (settings.get_integer ("General", "fps"), CompareOperator.EQ, 24);
+            assert_cmpint (settings.get_integer ("General", "bitrate"), CompareOperator.EQ, 4000);
+            assert_cmpint (settings.get_integer ("General", "windowmode"), CompareOperator.EQ, 2);
+            assert_cmpint (settings.get_integer ("General", "capturesyskeys"), CompareOperator.EQ, 2);
+            assert (settings.get_boolean ("General", "keepawake"));
+
+            settings.set_integer ("General", "fps", 60);
+            settings.set_boolean ("General", "keepawake", false);
+            settings.set_boolean ("General", "autoadjustbitrate", false);
+            settings.set_string ("hosts", "1\\hostname", "Paired fixture PC");
+            FileUtils.set_contents (settings_file, settings.to_data ());
+            inspect_option (option);
+            assert (option.state == OptionState.PARTIAL);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            settings.load_from_file (settings_file, KeyFileFlags.NONE);
+            assert_cmpint (settings.get_integer ("General", "fps"), CompareOperator.EQ, 24);
+            assert (settings.get_boolean ("General", "keepawake"));
+            assert (!settings.get_boolean ("General", "autoadjustbitrate"));
+            assert_cmpstr (settings.get_string ("hosts", "1\\hostname"), CompareOperator.EQ, "Paired fixture PC");
+            assert_cmpstr (FileUtils.read_link (executable), CompareOperator.EQ, "/bin/true");
+
+            FileUtils.unlink (settings_file);
+            FileUtils.unlink (executable);
+            FileUtils.unlink (workspace + "/data/applications/winq4-moonlight.desktop");
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
     });
 
     Test.add_func ("/options/mpv-preserves-other-keys", () => {
@@ -1284,17 +1574,43 @@ int main (string[] arguments) {
             var directory = workspace + "/config/vivaldi";
             DirUtils.create_with_parents (directory + "/Default", 0700);
             DirUtils.create_with_parents (workspace + "/data/applications", 0700);
-            FileUtils.set_contents (directory + "/Default/Preferences", """
+            var fixture = new Json.Parser ();
+            fixture.load_from_data ("""
                 {"account_info":[{"test_signin_marker":"retained"}],"default_search_provider":{"guid":"personal-search"},
                  "default_search_provider_data":{"template_url_data":{"url":"https://search.example.test/"}},
                  "vivaldi":{"dashboard":{"enabled":true,"widgets":[{"personal_widget":true}]},
                             "windows":{"use_native_decoration":false},
+                            "bookmarks":{"confirm_opening":true,"open_in_new_tab":false,"personal_bookmark_setting":true},
                             "address_bar":{"inline_search":{"enabled":false}},
                             "startpage":{"navigation_shorcuts":true},
                             "panels":{"elements":[{"id":"PersonalWebPanel","personal_panel":true},{"id":"PanelBookmarks","personal_marker":true}]},
-                            "toolbars":{"navigation":["PersonalToolbarControl","Back"]},
+                            "toolbars":{"navigation":["PersonalToolbarControl","Back"],"panel":["personal-web-panel"]},
                             "startup":{"first_seen_version":"personal-first","last_seen_version":"personal-last"}}}
                 """);
+            var native = new Json.Parser ();
+            native.load_from_file ("/opt/vivaldi/resources/vivaldi/prefs_definitions.json");
+            var stock = native.get_root ().get_object ().get_object_member ("vivaldi").get_object_member ("panels")
+                .get_object_member ("web").get_object_member ("elements").get_array_member ("default");
+            var stock_panel = stock.get_object_element (0);
+            var stock_id = stock_panel.get_string_member ("id");
+            var edited_panel = stock.get_element (1).copy ();
+            var edited_panel_id = edited_panel.get_object ().get_string_member ("id");
+            edited_panel.get_object ().set_string_member ("title", "Personalized default panel");
+            var fixture_vivaldi = fixture.get_root ().get_object ().get_object_member ("vivaldi");
+            var fixture_web_panels = new Json.Object ();
+            fixture_vivaldi.get_object_member ("panels").set_object_member ("web", fixture_web_panels);
+            var fixture_web_panel_list = new Json.Array ();
+            fixture_web_panel_list.add_element (stock.get_element (0).copy ());
+            fixture_web_panel_list.add_element (edited_panel);
+            var personal_web_panel = new Json.Object ();
+            personal_web_panel.set_string_member ("id", "personal-web-panel");
+            personal_web_panel.set_string_member ("url", "https://panel.example.test/");
+            fixture_web_panel_list.add_object_element (personal_web_panel);
+            fixture_web_panels.set_array_member ("elements", fixture_web_panel_list);
+            var fixture_panel_toolbar = fixture_vivaldi.get_object_member ("toolbars").get_array_member ("panel");
+            fixture_panel_toolbar.add_string_element (stock_id);
+            fixture_panel_toolbar.add_string_element (edited_panel_id);
+            FileUtils.set_contents (directory + "/Default/Preferences", Json.to_string (fixture.get_root (), true));
             FileUtils.set_contents (directory + "/Local State", "{\"profile\":{\"personal_identity\":true}}");
             FileUtils.set_contents (directory + "/Default/Bookmarks", """
                 {"roots":{"bookmark_bar":{"children":[{"id":"10","type":"folder","name":"My links",
@@ -1305,7 +1621,9 @@ int main (string[] arguments) {
             foreach (var name in new string[] { "History", "Login Data", "Cookies", "Extension State" })
                 FileUtils.set_contents (directory + "/Default/" + name, "personal database sentinel");
             var launcher_path = workspace + "/data/applications/vivaldi-stable.desktop";
-            FileUtils.set_contents (launcher_path, "[Desktop Entry]\nType=Application\nName=Personal Vivaldi\nExec=/usr/bin/vivaldi-stable --user-data-dir=\"/personal browser profile\" --profile-directory=Personal --enable-features=PersonalFeature %U\n");
+            FileUtils.set_contents (launcher_path, "[Desktop Entry]\nType=Application\nName=Personal Vivaldi\nExec=/usr/bin/python3 \"" +
+                workspace + "/data/winq4/helpers/trinity-shortcut-helper\" browser-tab /usr/bin/vivaldi-stable " +
+                "--user-data-dir=\"/personal browser profile\" --profile-directory=Personal --enable-features=PersonalFeature -- %U\n");
             var bytes = resources_lookup_data ("/com/rispeng/WinQ4/catalogue.json", ResourceLookupFlags.NONE);
             var parser = new Json.Parser ();
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
@@ -1332,6 +1650,10 @@ int main (string[] arguments) {
                 assert_cmpstr (current.get_object_member ("default_search_provider").get_string_member (key), CompareOperator.EQ, google);
             var vivaldi = current.get_object_member ("vivaldi");
             assert (vivaldi.get_object_member ("windows").get_boolean_member ("use_native_decoration"));
+            var bookmark_preferences = vivaldi.get_object_member ("bookmarks");
+            assert (!bookmark_preferences.get_boolean_member ("confirm_opening"));
+            assert (bookmark_preferences.get_boolean_member ("open_in_new_tab"));
+            assert (bookmark_preferences.get_boolean_member ("personal_bookmark_setting"));
             assert (vivaldi.get_object_member ("address_bar").get_object_member ("inline_search").get_boolean_member ("enabled"));
             assert (!vivaldi.get_object_member ("startpage").get_boolean_member ("navigation_shorcuts"));
             assert (!vivaldi.get_object_member ("dashboard").get_boolean_member ("enabled"));
@@ -1349,6 +1671,25 @@ int main (string[] arguments) {
                 panel_metadata_retained = panel_metadata_retained || panel.get_object ().has_member ("personal_marker");
             }
             assert (panel_retained && panel_metadata_retained);
+            var web_panels = vivaldi.get_object_member ("panels").get_object_member ("web");
+            var active_web_panels = web_panels.get_array_member ("elements");
+            assert_cmpuint (active_web_panels.get_length (), CompareOperator.EQ, 2);
+            assert_cmpstr (active_web_panels.get_object_element (0).get_string_member ("id"), CompareOperator.EQ, edited_panel_id);
+            assert_cmpstr (active_web_panels.get_object_element (1).get_string_member ("url"), CompareOperator.EQ, "https://panel.example.test/");
+            var removed_web_panels = web_panels.get_array_member ("removed_elements");
+            bool stock_panel_removed = false;
+            foreach (var item in removed_web_panels.get_elements ())
+                stock_panel_removed = stock_panel_removed || item.get_object ().get_string_member ("id") == stock_id;
+            assert (stock_panel_removed);
+            var panel_toolbar = vivaldi.get_object_member ("toolbars").get_array_member ("panel");
+            bool edited_panel_retained = false;
+            bool personal_panel_retained = false;
+            foreach (var control in panel_toolbar.get_elements ()) {
+                assert (control.get_string () != stock_id);
+                edited_panel_retained = edited_panel_retained || control.get_string () == edited_panel_id;
+                personal_panel_retained = personal_panel_retained || control.get_string () == "personal-web-panel";
+            }
+            assert (edited_panel_retained && personal_panel_retained);
             bool toolbar_retained = false;
             foreach (var control in vivaldi.get_object_member ("toolbars").get_array_member ("navigation").get_elements ())
                 toolbar_retained = toolbar_retained || control.get_string () == "PersonalToolbarControl";
@@ -1360,10 +1701,9 @@ int main (string[] arguments) {
             var command = launcher.get_string ("Desktop Entry", "Exec");
             string[] launch_arguments;
             Shell.parse_argv (command, out launch_arguments);
-            assert_cmpstr (launch_arguments[0], CompareOperator.EQ, "/usr/bin/python3");
-            assert_cmpstr (launch_arguments[1], CompareOperator.EQ, workspace + "/data/winq4/helpers/trinity-shortcut-helper");
-            assert_cmpstr (launch_arguments[2], CompareOperator.EQ, "browser-tab");
-            assert ("--" in launch_arguments && "%U" in launch_arguments);
+            assert_cmpstr (launch_arguments[0], CompareOperator.EQ, "/usr/bin/vivaldi-stable");
+            assert ("%U" in launch_arguments);
+            assert (!("--" in launch_arguments));
             assert (command.contains ("--user-data-dir=\"/personal browser profile\""));
             assert (command.contains ("--profile-directory=Personal"));
             assert (command.contains ("--enable-features=PersonalFeature,VivaldiCssMods"));
@@ -1394,10 +1734,11 @@ int main (string[] arguments) {
                 var operation = definition.get_object_member ("operation");
                 var files = new Json.Array ();
                 foreach (var entry in operation.get_array_member ("files").get_elements ()) {
-                    if (entry.get_object ().get_string_member ("path") == "$TDE_CONFIG/twinrulesrc")
+                    var path = entry.get_object ().get_string_member ("path");
+                    if (path == "$TDE_CONFIG/twinrulesrc" || path == "$DATA/applications/org.gnome.Nautilus.desktop")
                         files.add_element (entry.copy ());
                 }
-                assert_cmpuint (files.get_length (), CompareOperator.EQ, 1);
+                assert_cmpuint (files.get_length (), CompareOperator.EQ, 2);
                 operation.remove_member ("required_applications");
                 operation.set_array_member ("files", files);
                 option = new Option (definition);
@@ -1406,6 +1747,11 @@ int main (string[] arguments) {
             assert (option != null);
             var directory = workspace + "/trinity/share/config";
             DirUtils.create_with_parents (directory, 0700);
+            var applications = workspace + "/data/applications";
+            DirUtils.create_with_parents (applications, 0700);
+            var launcher_path = applications + "/org.gnome.Nautilus.desktop";
+            FileUtils.set_contents (launcher_path, "[Desktop Entry]\nName=Files\nType=Application\nExec=nautilus --new-window %U\n" +
+                "DBusActivatable=true\n\n[Desktop Action new-window]\nExec=nautilus --new-window\n");
             var path = directory + "/twinrulesrc";
             FileUtils.set_contents (path,
                 "# Existing window rules\n[General]\ncount=2\nfaq=0\nXftAntialias[$d]\n\n" +
@@ -1416,6 +1762,12 @@ int main (string[] arguments) {
             assert (option.state == OptionState.DIFFERENT);
             apply_option (option);
             assert (option.state == OptionState.MATCHING);
+            var launcher = new KeyFile ();
+            launcher.load_from_file (launcher_path, KeyFileFlags.NONE);
+            assert_cmpstr (launcher.get_string ("Desktop Entry", "Exec"), CompareOperator.EQ,
+                workspace + "/data/winq4/helpers/winq4-nautilus %U");
+            assert (!launcher.get_boolean ("Desktop Entry", "DBusActivatable"));
+            assert_cmpstr (launcher.get_string ("Desktop Action new-window", "Exec"), CompareOperator.EQ, "nautilus --new-window");
             var rules = new KeyFile ();
             string content;
             FileUtils.get_contents (path, out content);
@@ -1451,6 +1803,130 @@ int main (string[] arguments) {
             assert (option.state == OptionState.UNAVAILABLE);
             FileUtils.get_contents (path, out content);
             assert_cmpstr (content, CompareOperator.EQ, malformed);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        }
+    });
+
+    Test.add_func ("/options/window-placement-migrates-the-software-centre-position-and-preserves-other-rules", () => {
+        if (!FileUtils.test ("/opt/trinity/bin/kreadconfig", FileTest.IS_EXECUTABLE) ||
+            !FileUtils.test ("/opt/trinity/bin/kwriteconfig", FileTest.IS_EXECUTABLE) ||
+            !FileUtils.test ("/usr/lib/python3/dist-packages/Xlib/display.py", FileTest.IS_REGULAR)) {
+            Test.skip ("Trinity configuration tools and Python Xlib are required.");
+            return;
+        }
+        var home = workspace + "/placement-tde";
+        var directory = home + "/share/config";
+        var settings_path = directory + "/twinrc";
+        var rules_path = directory + "/twinrulesrc";
+        var previous_home = Environment.get_variable ("TDEHOME");
+        try {
+            DirUtils.create_with_parents (directory, 0700);
+            Environment.set_variable ("TDEHOME", home, true);
+            FileUtils.set_contents (settings_path, "[Windows]\nPlacement=Smart\nMoveMode=Opaque\n");
+            FileUtils.set_contents (rules_path, """
+                [General]
+                count=2
+
+                [1]
+                Description=WinQ4: Remember Software Centre position
+                wmclass=swcentre.exu
+                windowrole=software-centre
+                position=300,220
+                positionrule=4
+
+                [2]
+                Description=Personal window placement
+                wmclass=personal-app
+                position=20,40
+                positionrule=2
+                """);
+            var option = catalogue_option ("desktop-window-placement");
+            inspect_option (option);
+            assert (option.state == OptionState.DIFFERENT);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+
+            var settings = new KeyFile ();
+            settings.load_from_file (settings_path, KeyFileFlags.NONE);
+            assert_cmpstr (settings.get_string ("Windows", "Placement"), CompareOperator.EQ, "Centered");
+            assert_cmpstr (settings.get_string ("Windows", "MoveMode"), CompareOperator.EQ, "Opaque");
+
+            var rules = new KeyFile ();
+            rules.load_from_file (rules_path, KeyFileFlags.NONE);
+            assert_cmpint (rules.get_integer ("General", "count"), CompareOperator.EQ, 1);
+            assert_cmpstr (rules.get_string ("1", "wmclass"), CompareOperator.EQ, "personal-app");
+            assert_cmpstr (rules.get_string ("1", "position"), CompareOperator.EQ, "20,40");
+            assert (!rules.has_group ("2"));
+
+            var positions = Path.build_filename (Environment.get_user_state_dir (), "winq4", "window-positions.json");
+            var migrated = new Json.Parser ();
+            migrated.load_from_file (positions);
+            var position = migrated.get_root ().get_object ().get_array_member ("swcentre.exu");
+            assert_cmpint ((int) position.get_int_element (0), CompareOperator.EQ, 300);
+            assert_cmpint ((int) position.get_int_element (1), CompareOperator.EQ, 220);
+            inspect_option (option);
+            assert (option.state == OptionState.MATCHING);
+        } catch (Error error) {
+            Test.message (error.message);
+            Test.fail ();
+        } finally {
+            if (previous_home == null)
+                Environment.unset_variable ("TDEHOME");
+            else
+                Environment.set_variable ("TDEHOME", previous_home, true);
+        }
+    });
+
+    Test.add_func ("/options/nautilus-actions-retire-the-terminal-tab-and-preserve-personal-actions", () => {
+        try {
+            var bytes = resources_lookup_data ("/com/rispeng/WinQ4/catalogue.json", ResourceLookupFlags.NONE);
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            Option? option = null;
+            foreach (var node in parser.get_root ().get_object ().get_array_member ("options").get_elements ()) {
+                var definition = node.get_object ();
+                if (definition.get_string_member ("id") != "files-nautilus-actions")
+                    continue;
+                var operation = definition.get_object_member ("operation");
+                operation.set_string_member ("kind", "configuration");
+                operation.remove_member ("required_programs");
+                option = new Option (definition);
+                break;
+            }
+            assert (option != null);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            assert (FileUtils.test (workspace + "/data/nautilus-python/extensions/winq4-command.py", FileTest.IS_REGULAR));
+            var path = workspace + "/.local/share/actions-for-nautilus/config.json";
+            parser.load_from_file (path);
+            var actions = parser.get_root ().get_object ().get_array_member ("actions");
+            var retired = new Json.Object ();
+            retired.set_string_member ("id", "winq4-open-terminal");
+            actions.add_object_element (retired);
+            var personal = new Json.Object ();
+            personal.set_string_member ("id", "personal-terminal-menu");
+            var nested = new Json.Array ();
+            nested.add_object_element (retired);
+            var retained = new Json.Object ();
+            retained.set_string_member ("id", "personal-open-terminal");
+            retained.set_string_member ("command_line", "my-terminal %U");
+            nested.add_object_element (retained);
+            personal.set_array_member ("actions", nested);
+            actions.add_object_element (personal);
+            FileUtils.set_contents (path, Json.to_string (parser.get_root (), true));
+
+            inspect_option (option);
+            assert (option.state == OptionState.PARTIAL);
+            apply_option (option);
+            assert (option.state == OptionState.MATCHING);
+            parser.load_from_file (path);
+            var configured = Json.to_string (parser.get_root (), false);
+            assert (!configured.contains ("winq4-open-terminal"));
+            assert (configured.contains ("winq4-execute-command"));
+            assert (configured.contains ("personal-open-terminal"));
+            assert (configured.contains ("my-terminal %U"));
         } catch (Error error) {
             Test.message (error.message);
             Test.fail ();

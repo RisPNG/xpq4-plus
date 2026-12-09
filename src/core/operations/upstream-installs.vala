@@ -4,10 +4,13 @@ namespace WinQ4 {
         private string upstream;
         private Json.Object manifest;
         private ConfigurationOperation? installation_files;
+        private TrinitySuperMenuOperation? super_menu;
 
         public UpstreamOperation (string identity, Json.Object specification) throws Error {
             this.identity = identity;
             upstream = specification.get_string_member ("upstream");
+            if (upstream == "moonlight")
+                super_menu = new TrinitySuperMenuOperation ();
             var bytes = resources_lookup_data ("/com/rispeng/WinQ4/upstreams.json", ResourceLookupFlags.NONE);
             var parser = new Json.Parser ();
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
@@ -30,11 +33,16 @@ namespace WinQ4 {
                 yield installation_files.inspect (cancellable);
             if (files.state == OptionState.UNAVAILABLE)
                 return files;
+            if (files.state == OptionState.MATCHING && super_menu != null && (yield super_menu.managed_helper_needs_update (cancellable)))
+                return new Assessment (OptionState.PARTIAL, "Moonlight is installed; the XPQ4+ Super key helper needs updating for streaming.");
             return new Assessment (files.state == OptionState.MATCHING ? OptionState.MATCHING : OptionState.PARTIAL,
                 files.state == OptionState.MATCHING ? installation.current : "Installed; account files need updating.", files.details);
         }
 
         private async Assessment inspect_installation (Cancellable? cancellable) throws Error {
+            if (upstream == "fetch" && Environment.find_program_in_path ("fastfetch") == null)
+                return new Assessment (OptionState.UNAVAILABLE, "Fetch requires Fastfetch to load distribution logos.",
+                    "The prerequisite will be included in Review.", true);
             var home = Environment.get_home_dir ();
             var data = Environment.get_user_data_dir ();
             var config = Environment.get_user_config_dir ();
@@ -58,11 +66,18 @@ namespace WinQ4 {
                     if (listing.get_successful ())
                         return new Assessment (OptionState.MATCHING, "%s is available.".printf (family));
                     break;
-                case "qview":
-                    installed_path = Path.build_filename (home, "AppImages", "qview.appimage");
-                    if (FileUtils.test (installed_path, FileTest.IS_EXECUTABLE) &&
+                case "qview": case "moonlight":
+                    installed_path = Path.build_filename (home, "AppImages", upstream + ".appimage");
+                    if (upstream == "qview" && FileUtils.test (installed_path, FileTest.IS_EXECUTABLE) &&
                         !FileUtils.test (Path.build_filename (data, "applications", "qview.desktop"), FileTest.IS_REGULAR))
                         return new Assessment (OptionState.PARTIAL, "qView is installed; its desktop entry is missing.");
+                    break;
+                case "openmouse-desktop":
+                    installed_path = Path.build_filename (data, "openmouse-desktop", "openmouse-desktop");
+                    if (FileUtils.test (installed_path, FileTest.IS_EXECUTABLE) &&
+                        (!FileUtils.test (Path.build_filename (home, ".local", "bin", "openmouse-desktop"), FileTest.IS_EXECUTABLE) ||
+                         !FileUtils.test (Path.build_filename (data, "applications", "app.openmouse.desktop.desktop"), FileTest.IS_REGULAR)))
+                        return new Assessment (OptionState.PARTIAL, "OpenMouse Desktop is installed; its command or desktop entry is missing.");
                     break;
                 case "nautilus-actions":
                     string[] extension_directories = { data, "/usr/share", "/usr/local/share" };
@@ -83,7 +98,7 @@ namespace WinQ4 {
                             gcc.strip () != "" ? "Homebrew and GCC are installed." : "Homebrew is installed; GCC is missing.");
                     }
                     if (!FileUtils.test (Config.HELPER_PATH, FileTest.IS_EXECUTABLE))
-                        return new Assessment (OptionState.UNAVAILABLE, "Install WinQ4's administrator helper to prepare Homebrew's standard prefix.");
+                        return new Assessment (OptionState.UNAVAILABLE, "Install XPQ4+'s administrator helper to prepare Homebrew's standard prefix.");
                     break;
                 case "rustup":
                     program = "rustup";
@@ -95,14 +110,14 @@ namespace WinQ4 {
                 default:
                     return new Assessment (OptionState.UNAVAILABLE, "This upstream installer is not supported.");
             }
-            bool executable_install = program != null || upstream == "qview";
+            bool executable_install = program != null || upstream == "qview" || upstream == "moonlight" || upstream == "openmouse-desktop";
             bool installed = (installed_path != null && FileUtils.test (installed_path, executable_install ? FileTest.IS_EXECUTABLE : FileTest.EXISTS)) ||
                 (program != null && account_program_available (program));
             if (upstream == "modernz")
                 installed = installed && FileUtils.test (Path.build_filename (config, "mpv", "fonts", "modernz-icons.ttf"), FileTest.EXISTS);
             if (installed)
                 return new Assessment (OptionState.MATCHING, "Already installed.");
-            if (upstream == "qview" || upstream == "starship" || upstream == "mise" || upstream == "easyvenv" || upstream == "rustup") {
+            if (executable_install && upstream != "fetch") {
                 var architecture = (yield run_process ({ "uname", "-m" }, cancellable)).strip ();
                 if (architecture != "x86_64")
                     return new Assessment (OptionState.UNAVAILABLE, "This verified binary release supports x86-64 systems.");
@@ -121,7 +136,6 @@ namespace WinQ4 {
             launcher.set_string ("Desktop Entry", "Type", "Application");
             launcher.set_string ("Desktop Entry", "Name", "qView");
             launcher.set_string ("Desktop Entry", "Exec", "\"" + appimage.replace ("%", "%%").replace ("\\", "\\\\").replace ("\"", "\\\"").replace ("$", "\\$").replace ("`", "\\`") + "\" %F");
-            launcher.set_string ("Desktop Entry", "Icon", "image-x-generic");
             launcher.set_string ("Desktop Entry", "Categories", "Graphics;Viewer;");
             launcher.set_string ("Desktop Entry", "MimeType", "image/bmp;image/x-win-bitmap;image/gif;image/icns;image/x-icon;image/jpeg;image/jpg;image/x-portable-bitmap;image/x-portable-graymap;image/png;image/x-portable-pixmap;image/svg+xml;image/tiff;image/vnd.wap.wbmp;image/webp;image/x-xbitmap;image/x-xpixmap;application/x-navi-animation;image/apng;image/avif;image/avif-sequence;image/x-sgi-bw;image/aces;image/x-exr;image/vnd.radiance;image/heic;image/heif;image/jxl;application/x-krita;image/openraster;image/vnd.zbrush.pcx;image/x-pcx;image/x-pic;image/vnd.adobe.photoshop;application/x-photoshop;application/photoshop;application/psd;image/psd;image/x-sun-raster;image/x-rgb;image/x-sgi-rgba;image/sgi;image/x-tga;image/x-xcf;");
             FileUtils.set_contents (Path.build_filename (launchers, "qview.desktop"), launcher.to_data ());
@@ -147,11 +161,14 @@ namespace WinQ4 {
             var data = Environment.get_user_data_dir ();
             var config = Environment.get_user_config_dir ();
             var installation = yield inspect_installation (cancellable);
-            if (upstream == "qview" && installation.state == OptionState.PARTIAL && !installation.dependency_blocked) {
+            if (installation.state == OptionState.UNAVAILABLE)
+                throw new IOError.NOT_SUPPORTED (installation.current);
+            if (super_menu != null && (yield super_menu.managed_helper_needs_update (cancellable)))
+                yield super_menu.apply (cancellable);
+            bool repair_qview_launcher = upstream == "qview" && installation.state == OptionState.PARTIAL && !installation.dependency_blocked;
+            if (repair_qview_launcher)
                 register_qview (Path.build_filename (Environment.get_home_dir (), "AppImages", "qview.appimage"));
-                return;
-            }
-            if (installation.state == OptionState.MATCHING) {
+            if (installation.state == OptionState.MATCHING || repair_qview_launcher) {
                 if (installation_files != null && (yield installation_files.inspect (cancellable)).state != OptionState.MATCHING)
                     yield installation_files.apply (cancellable);
                 return;
@@ -202,7 +219,7 @@ namespace WinQ4 {
                             File.new_for_path (font_stage).move (File.new_for_path (Path.build_filename (fonts, upstream)),
                                 FileCopyFlags.NO_FALLBACK_FOR_MOVE, cancellable);
                         } catch (IOError.EXISTS error) {
-                            output ("Retained the existing WinQ4 font directory.");
+                            output ("Retained the existing XPQ4+ font directory.");
                         }
                         yield run_process ({ "fc-cache", fonts }, cancellable);
                         break;
@@ -218,13 +235,22 @@ namespace WinQ4 {
                         yield File.new_for_path (executable).copy_async (File.new_for_path (target), FileCopyFlags.OVERWRITE, Priority.DEFAULT, cancellable, null);
                         File.new_for_path (target).set_attribute_uint32 (FileAttribute.UNIX_MODE, 0755, FileQueryInfoFlags.NONE);
                         break;
-                    case "qview":
+                    case "qview": case "moonlight":
                         var appimages = Path.build_filename (home, "AppImages");
                         DirUtils.create_with_parents (appimages, 0755);
-                        var appimage = Path.build_filename (appimages, "qview.appimage");
+                        var appimage = Path.build_filename (appimages, upstream + ".appimage");
                         yield File.new_for_path (archive).copy_async (File.new_for_path (appimage), FileCopyFlags.OVERWRITE, Priority.DEFAULT, cancellable, null);
                         File.new_for_path (appimage).set_attribute_uint32 (FileAttribute.UNIX_MODE, 0755, FileQueryInfoFlags.NONE);
-                        register_qview (appimage);
+                        if (upstream == "qview")
+                            register_qview (appimage);
+                        break;
+                    case "openmouse-desktop":
+                        if (DirUtils.create_with_parents (data, 0755) != 0 || DirUtils.create_with_parents (bin, 0755) != 0 ||
+                            Posix.access (data, Posix.W_OK) != 0 || Posix.access (Path.get_dirname (bin), Posix.W_OK) != 0 ||
+                            Posix.access (bin, Posix.W_OK) != 0)
+                            throw new IOError.PERMISSION_DENIED ("OpenMouse Desktop requires writable data and command directories in your account.");
+                        yield run_process ({ "/usr/bin/bash", archive, "--tag", artifact.get_string_member ("version"),
+                            "--yes", "--no-deps", "--no-udev", "--autostart" }, cancellable);
                         break;
                     case "modernz": case "thumbfast":
                         var mpv = Path.build_filename (config, "mpv");

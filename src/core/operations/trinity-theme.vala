@@ -10,6 +10,7 @@ namespace WinQ4 {
         private const string START_CONFIG = "winq4_start_panelappletrc";
         private const string START_MODULE = "winq4_start_panelapplet.so";
         private const string START_DESKTOP = "winq4_start_panelapplet.desktop";
+        private const string VIDEO_SAVER = "WinQ4Video.desktop";
 
         private struct Preference {
             public string file;
@@ -55,9 +56,9 @@ namespace WinQ4 {
 
             if (!(yield xpq4_installed (cancellable))) {
                 if (!FileUtils.test (INSTALLER, FileTest.IS_EXECUTABLE) || !FileUtils.test (Config.HELPER_PATH, FileTest.IS_EXECUTABLE))
-                    return new Assessment (OptionState.UNAVAILABLE, "Q4OS Setup and WinQ4's administrator helper are required to install XPQ4.");
+                    return new Assessment (OptionState.UNAVAILABLE, "Q4OS Setup and XPQ4+'s administrator helper are required to install XPQ4.");
                 return new Assessment (OptionState.DIFFERENT, "XPQ4 Windows XP Luna needs to be installed.",
-                    "WinQ4 installs the official XPQ4 package, then applies Luna to your Trinity session.");
+                    "XPQ4+ installs the official XPQ4 package, then applies Luna to your Trinity session.");
             }
 
             if (!(yield luna_selected (cancellable)))
@@ -80,7 +81,7 @@ namespace WinQ4 {
                 for (uint index = 0; index < catalogue.options.get_n_items (); index++) {
                     var option = (Option) catalogue.options.get_item (index);
                     if (option.id != "appearance-desktop-fonts" && option.id != "desktop-battery-panel" &&
-                        option.id != "appearance-trinity-progress")
+                        option.id != "appearance-trinity-progress" && option.id != "appearance-video-screensaver")
                         continue;
                     yield option.detect (cancellable);
                     if (option.state == OptionState.MATCHING)
@@ -194,6 +195,10 @@ namespace WinQ4 {
                     "--group", preference.group, "--key", preference.key }, cancellable, true, false);
                 if (current.strip () == preference.value)
                     continue;
+                if (preference.key == "Saver" && current.strip () == VIDEO_SAVER &&
+                    FileUtils.test (Path.build_filename (TrinityDesktop.home_directory (), "share", "applnk",
+                        "System", "ScreenSavers", VIDEO_SAVER), FileTest.IS_REGULAR))
+                    continue;
                 if (!apply)
                     return false;
                 yield run_process ({ TRINITY + "/bin/kwriteconfig", "--file", preference.file, "--group", preference.group,
@@ -223,10 +228,10 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Posix.geteuid () == 0 || (Environment.get_variable ("DISPLAY") ?? "") == "" ||
                 (Environment.get_variable ("TDE_FULL_SESSION") != "true" && Environment.get_variable ("QDSK_SESSION") != "trinity"))
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from your Trinity desktop to configure its progress bars.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from your Trinity desktop to configure its progress bars.");
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE) ||
                 !FileUtils.test (Path.build_filename (Config.LIBEXEC_DIR, MODULE), FileTest.IS_REGULAR))
-                return new Assessment (OptionState.UNAVAILABLE, "Install WinQ4's Trinity progress style and the Trinity configuration tools.");
+                return new Assessment (OptionState.UNAVAILABLE, "Install XPQ4+'s Trinity progress style and the Trinity configuration tools.");
             return yield configure_style (false, cancellable);
         }
 
@@ -283,7 +288,7 @@ namespace WinQ4 {
         public override async Assessment inspect (Cancellable? cancellable) throws Error {
             if (Posix.geteuid () == 0 || (Environment.get_variable ("DISPLAY") ?? "") == "" ||
                 (Environment.get_variable ("TDE_FULL_SESSION") != "true" && Environment.get_variable ("QDSK_SESSION") != "trinity"))
-                return new Assessment (OptionState.UNAVAILABLE, "Open WinQ4 from your Trinity desktop to configure its panel.");
+                return new Assessment (OptionState.UNAVAILABLE, "Open XPQ4+ from your Trinity desktop to configure its panel.");
             if (!FileUtils.test (READ_CONFIG, FileTest.IS_EXECUTABLE) || !FileUtils.test (WRITE_CONFIG, FileTest.IS_EXECUTABLE))
                 return new Assessment (OptionState.UNAVAILABLE, "Install Trinity's configuration tools to configure its panel.");
             if (yield clean_panel (false, cancellable))
