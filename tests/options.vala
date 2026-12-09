@@ -2,6 +2,7 @@ using WinQ4;
 
 private string workspace;
 private string test_program;
+private const string SYSTEM_MPV = "[Desktop Entry]\nType=Application\nName=mpv\nExec=/bin/true %U\nMimeType=audio/mpeg;video/mp4;\n";
 
 private void compile_sandbox_schema (string directory, string xml) throws Error {
     DirUtils.create_with_parents (directory, 0700);
@@ -116,9 +117,11 @@ int main (string[] arguments) {
         return arguments[1] == "--stream-failure" ? 7 : 0;
     }
     test_program = Filename.canonicalize (arguments[0]);
-    Test.init (ref arguments);
     try {
         workspace = DirUtils.make_tmp ("winq4-options-XXXXXX");
+        var applications = File.new_for_path (workspace + "/system-high/applications");
+        applications.make_directory_with_parents ();
+        FileUtils.set_contents (applications.get_child ("mpv.desktop").get_path (), SYSTEM_MPV);
     } catch (Error error) {
         critical ("%s", error.message);
         return 1;
@@ -133,6 +136,7 @@ int main (string[] arguments) {
     Environment.unset_variable ("TDE_FULL_SESSION");
     Environment.unset_variable ("QDSK_SESSION");
     Environment.set_variable ("GSETTINGS_BACKEND", "memory", true);
+    Test.init (ref arguments);
 
     Test.add_func ("/options/schemas-installed-and-upgraded-during-session", () => {
         try {
@@ -676,9 +680,6 @@ int main (string[] arguments) {
             FileUtils.set_contents (launchers + "/personal-browser.desktop",
                 "[Desktop Entry]\nType=Application\nName=Personal browser\nExec=/bin/true %U\n");
             var system_launchers = workspace + "/system-high/applications";
-            DirUtils.create_with_parents (system_launchers, 0700);
-            var system_mpv = "[Desktop Entry]\nType=Application\nName=mpv\nExec=/bin/true %U\nMimeType=audio/mpeg;video/mp4;\n";
-            FileUtils.set_contents (system_launchers + "/mpv.desktop", system_mpv);
             FileUtils.set_contents (system_launchers + "/old-audio.desktop",
                 "[Desktop Entry]\nType=Application\nName=Existing audio player\nExec=/bin/true %U\nMimeType=audio/mpeg;\n");
             var exports = workspace + "/data/flatpak/exports/share/applications";
@@ -874,7 +875,7 @@ int main (string[] arguments) {
             assert_cmpstr (account_mpv.get_string ("Desktop Entry", "Exec"), CompareOperator.EQ, "/bin/true %U");
             string original_mpv;
             FileUtils.get_contents (system_launchers + "/mpv.desktop", out original_mpv);
-            assert_cmpstr (original_mpv, CompareOperator.EQ, system_mpv);
+            assert_cmpstr (original_mpv, CompareOperator.EQ, SYSTEM_MPV);
             if (native_browser) {
                 var globals = new KeyFile ();
                 globals.load_from_file (trinity_config + "/kdeglobals", KeyFileFlags.NONE);
