@@ -37,7 +37,7 @@ git archive "$commit" | tar --extract --directory "$scratch"
     --mount "type=bind,src=$output_dir,dst=/output" \
     --mount "type=bind,src=$(command -v mise),dst=/usr/local/bin/mise,readonly" \
     --env HOME=/tmp/winq4-home --env SOURCE_DATE_EPOCH="$source_epoch" \
-    --env MISE_DISABLE_TOOLS=python,aqua:cli/cli \
+    --env MISE_DISABLE_TOOLS=pipx:meson,aqua:ninja-build/ninja,python,aqua:cli/cli \
     --env BUILD_COMMIT="$commit" --env BUILD_CHANNEL="$channel" \
     "$image" bash -seu <<'BUILD'
 mkdir -p "$HOME"
@@ -46,7 +46,6 @@ mkdir "$work/winq4"
 cp -a /source/. "$work/winq4/"
 cd "$work/winq4"
 export MISE_TRUSTED_CONFIG_PATHS=$PWD
-mise install
 if [[ "$BUILD_CHANNEL" == rolling ]]; then
     mise exec -- python3 - <<'PY'
 from datetime import datetime, timezone

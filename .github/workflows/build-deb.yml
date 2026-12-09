@@ -66,6 +66,8 @@ jobs:
           name: debian-package
           path: dist/publish
       - name: Install the release client
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: mise install aqua:cli/cli
       - name: Publish the release package
         env:

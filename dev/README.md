@@ -87,7 +87,7 @@ Recovery files are held under `~/.local/state/winq4/launcher/`, or the equivalen
 
 ## Isolated checks
 
-`tests/Containerfile` provides the Debian build dependencies and desktop testing tools. From the project root, with Docker and Mise available, build and run it as follows. These host commands leave the pinned tools for the container to install:
+`tests/Containerfile` provides the Debian build dependencies and desktop testing tools. From the project root, with Docker and Mise available, build and run it as follows. The container uses the Debian packages for Meson, Ninja, and Python, as the package build does.
 
 ```sh
 MISE_DISABLE_TOOLS=pipx:meson,aqua:ninja-build/ninja,python mise exec -- \
@@ -96,10 +96,9 @@ MISE_DISABLE_TOOLS=pipx:meson,aqua:ninja-build/ninja,python mise exec -- \
 MISE_DISABLE_TOOLS=pipx:meson,aqua:ninja-build/ninja,python mise exec -- \
   docker run --rm -v "$PWD:/work" \
   -v "$(command -v mise):/usr/local/bin/mise:ro" \
-  -e MISE_DISABLE_TOOLS=python,aqua:cli/cli \
+  -e MISE_DISABLE_TOOLS=pipx:meson,aqua:ninja-build/ninja,python,aqua:cli/cli \
   -e MISE_TRUSTED_CONFIG_PATHS=/work winq4-build \
   sh -ec '
-    mise install
     mise exec -- meson setup build-container --prefix=/usr --libexecdir=libexec
     mise exec -- meson compile -C build-container -j 2
     mise exec -- meson test -C build-container --print-errorlogs
